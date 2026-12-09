@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     APP_DEBUG: bool = False
     SECRET_KEY: str = Field(default="dev-insecure-change-in-production-min-32-chars-key")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
-    ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,https://25a31a4485-coder.github.io"
 
     # MySQL (mandatory primary DB — no silent SQLite/JSON fallback)
     MYSQL_HOST: str = "127.0.0.1"

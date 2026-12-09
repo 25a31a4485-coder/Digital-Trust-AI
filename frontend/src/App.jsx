@@ -28,7 +28,7 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AppLayout>
             <Routes>
               <Route path="/" element={<HomePage />} />
