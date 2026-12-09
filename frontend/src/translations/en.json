@@ -1,0 +1,176 @@
+{
+  "appName": "Digital Trust AI",
+  "tagline": "Verify Before You Trust.",
+  "secondaryTagline": "One Platform. Smarter Detection. Safer Digital Life.",
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "fakeNews": "Fake News",
+    "deepfakeAudio": "Deepfake Audio",
+    "scamLinks": "Scam Links",
+    "deepfakeImage": "Deepfake Image",
+    "deepfakeVideo": "Deepfake Video",
+    "qrScanner": "QR Scanner",
+    "factChecking": "Fact-Checking",
+    "studentShield": "StudentShield AI",
+    "assistant": "Scam Assistant",
+    "community": "Community Reports",
+    "history": "Scan History",
+    "profile": "Profile",
+    "admin": "Admin Panel",
+    "settings": "Settings",
+    "about": "About",
+    "contact": "Help & Contact",
+    "login": "Sign In",
+    "register": "Register",
+    "logout": "Sign Out",
+    "modulesSection": "AI Detection Modules",
+    "platformSection": "Platform & Trust"
+  },
+  "common": {
+    "analyze": "Run AI Analysis",
+    "analyzing": "Analyzing...",
+    "clear": "Clear",
+    "submit": "Submit",
+    "loading": "Loading data...",
+    "noData": "No records found in the database yet.",
+    "errorPrefix": "Error",
+    "dbError": "MySQL database connection unavailable. Please configure .env and run database/schema.sql.",
+    "outputLanguage": "Explanation Output Language",
+    "inputLanguageOverride": "Detected Language Override (Optional)",
+    "autoDetect": "Auto-detect",
+    "riskAssessment": "Unified Risk Assessment",
+    "xaiTitle": "Explainable AI Breakdown",
+    "evidenceTitle": "Retrieved Verification Evidence",
+    "recommendations": "Safety Recommendations",
+    "confidence": "Calibrated Probability",
+    "riskScore": "Risk Score",
+    "ruleTrace": "Risk Engine Decision Trace",
+    "limitations": "Model Limitations",
+    "micStart": "Speak Input",
+    "micStop": "Stop Recording",
+    "micListening": "Listening... speak clearly",
+    "micUnsupported": "Browser speech recognition is unavailable here; type manually or use a supported Chromium browser.",
+    "micDenied": "Microphone permission denied. Enable microphone access in browser settings or type manually.",
+    "micNoDevice": "No microphone device detected. Please type your input manually.",
+    "uploadPrompt": "Upload File",
+    "requiredField": "Please enter valid content before submitting.",
+    "authRequired": "Please sign in to access this feature."
+  },
+  "home": {
+    "badge": "Enterprise Multilingual AI Cybersecurity Platform",
+    "heroTitle": "Verify Before You Trust.",
+    "heroDesc": "Protect yourself and students against fake news, voice-cloning deepfake audio, phishing URLs, manipulated media, malicious QR codes, and fraudulent internship offers across six languages.",
+    "launchDashboard": "Open Live Dashboard",
+    "tryStudentShield": "Open StudentShield AI",
+    "modulesHeading": "Integrated AI Detection & Protection Modules",
+    "languagesHeading": "Accessible Across Six Languages"
+  },
+  "dashboard": {
+    "title": "Security Operations Dashboard",
+    "subtitle": "Live statistics queried directly from MySQL digital_trust_db.",
+    "totalScans": "Total Scans Performed",
+    "threatsDetected": "High & Critical Threats",
+    "newsCount": "News Analyses",
+    "audioCount": "Audio Analyses",
+    "linksCount": "URLs Checked",
+    "mediaCount": "Media Analyses",
+    "studentCount": "StudentShield Scans",
+    "communityCount": "Community Reports",
+    "recentScans": "Recent Scans",
+    "recentActivity": "Recent Security Activity",
+    "riskDistribution": "Risk Level Distribution",
+    "moduleBreakdown": "Module Usage Breakdown",
+    "quickActions": "Launch Any Detection Module"
+  },
+  "fakeNews": {
+    "title": "Fake News & Misinformation Detection",
+    "subtitle": "Analyze news articles, WhatsApp forwards, or uploaded TXT documents in six languages with SHAP/LIME explainability and evidence lookup.",
+    "placeholder": "Paste news article, social media claim, or WhatsApp forward message here...",
+    "uploadDoc": "Or upload a .txt / .md / .csv document"
+  },
+  "audio": {
+    "title": "Deepfake Audio & Voice-Cloning Detection",
+    "subtitle": "Upload WAV or MP3 audio to extract 16kHz normalized waveforms, silence ratios, MFCCs, and spectral features.",
+    "selectFile": "Choose WAV or MP3 audio file",
+    "waveform": "Normalized Audio Waveform Preview",
+    "duration": "Duration",
+    "sampleRate": "Sample Rate",
+    "silenceRatio": "Silence Ratio",
+    "centroid": "Spectral Centroid"
+  },
+  "links": {
+    "title": "Scam Link & Phishing URL Checker",
+    "subtitle": "SSRF-protected lexical analysis, brand impersonation checks, threat intelligence lookup, and SHAP TreeExplainer.",
+    "placeholder": "Enter suspicious URL (e.g., https://example-verify.xyz/login)"
+  },
+  "image": {
+    "title": "Deepfake Image Forensics",
+    "subtitle": "OpenCV face detection, Laplacian sharpness variance, and 2D FFT frequency analysis.",
+    "selectFile": "Choose image file (PNG, JPG, WEBP)"
+  },
+  "video": {
+    "title": "Deepfake Video Forensics",
+    "subtitle": "Bounded frame sampling, face detection, and temporal histogram consistency checks.",
+    "selectFile": "Choose MP4 / MOV / MKV / WEBM video"
+  },
+  "qr": {
+    "title": "QR Code Scam & UPI Payload Scanner",
+    "subtitle": "Decode QR images or live camera frames without opening destinations automatically. Inspects UPI payment URIs and phishing URLs.",
+    "selectFile": "Upload QR Code Image",
+    "startCamera": "Scan with Camera",
+    "stopCamera": "Stop Camera",
+    "captureFrame": "Decode Camera Frame",
+    "upiWarning": "Never scan or approve a UPI QR code to receive money. Verify payee name and VPA before paying."
+  },
+  "factCheck": {
+    "title": "AI Fact-Checking with Verified Evidence",
+    "subtitle": "Extract central claims and retrieve supporting or contradicting evidence from verified official sources.",
+    "placeholder": "Enter a claim to verify (e.g., Does Google charge a registration fee for internships?)..."
+  },
+  "studentShield": {
+    "title": "StudentShield AI — Student Scam Protection",
+    "subtitle": "Protect B.Tech students and fresh graduates from fake internships, job offers, scholarship scams, and hall-ticket phishing.",
+    "placeholder": "Paste internship offer, recruitment email, scholarship notice, or exam link here...",
+    "sampleFake": "Load Sample Scam Offer",
+    "sampleGenuine": "Load Sample Official Notice",
+    "claimedOrg": "Claimed Organization",
+    "paymentDetected": "Payment / Fee Mentioned",
+    "domainVerified": "Official Domain Verified"
+  },
+  "assistant": {
+    "title": "AI Scam Awareness Assistant",
+    "subtitle": "Ask cybersecurity questions in six languages, backed by verified CERT-In, RBI, NPCI, and AICTE guidance.",
+    "placeholder": "Ask a safety question (e.g., How can I identify a fake internship?)...",
+    "send": "Send",
+    "clearHistory": "Delete Session History"
+  },
+  "community": {
+    "title": "Community Scam Reporting",
+    "subtitle": "Report suspected scams with automatic PII masking and view aggregated community scam trends.",
+    "reportTitle": "Report Title",
+    "category": "Scam Category",
+    "entity": "Suspected URL or Entity (Optional)",
+    "description": "Incident Description",
+    "evidence": "Optional Screenshot Evidence",
+    "publicReports": "Recent Community Reports (PII Redacted)"
+  },
+  "auth": {
+    "loginTitle": "Sign In to Digital Trust AI",
+    "registerTitle": "Create Your Digital Trust AI Account",
+    "fullName": "Full Name",
+    "email": "Email Address",
+    "password": "Password (min 8 characters)",
+    "preferredLang": "Preferred Language",
+    "noAccount": "Need an account? Register here",
+    "hasAccount": "Already have an account? Sign in"
+  },
+  "pages": {
+    "historyTitle": "Personal Scan History",
+    "profileTitle": "User Profile & Preferences",
+    "adminTitle": "Admin Security & Report Moderation",
+    "settingsTitle": "Platform Settings, Language & Service Status",
+    "aboutTitle": "About Digital Trust AI",
+    "contactTitle": "Help, Cybercrime Helplines & Contact"
+  }
+}

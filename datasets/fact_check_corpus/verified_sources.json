@@ -1,0 +1,82 @@
+[
+  {
+    "id": "fc_001",
+    "claim": "Google internship or job recruitment requires paying a registration fee or seat confirmation deposit",
+    "evidence": "Google Careers explicitly states that Google never asks candidates for money, registration fees, or payment at any stage of the internship or hiring process. Official applications are hosted only on careers.google.com or buildyourfuture.withgoogle.com.",
+    "source_name": "Google Careers Official Recruitment Policy",
+    "source_url": "https://careers.google.com/how-we-hire/",
+    "publication_date": "2025-01-15",
+    "stance_toward_claim_pattern": "contradicting",
+    "keywords": "google internship fee pay registration seat confirmation job offer"
+  },
+  {
+    "id": "fc_002",
+    "claim": "TCS or Infosys charges money for interview shortlisting, laptop security deposit, or offer letters",
+    "evidence": "Tata Consultancy Services (TCS) NextStep and Infosys official recruitment advisories confirm that neither company charges any fee for campus/off-campus recruitment, interviews, or offer letters.",
+    "source_name": "TCS NextStep Official Advisory",
+    "source_url": "https://nextstep.tcs.com/",
+    "publication_date": "2025-02-10",
+    "stance_toward_claim_pattern": "contradicting",
+    "keywords": "tcs infosys wipro offer letter fee deposit recruitment internship"
+  },
+  {
+    "id": "fc_003",
+    "claim": "AICTE offers verified student internships through its official national portal",
+    "evidence": "The All India Council for Technical Education (AICTE) operates the official National Internship Portal at internship.aicte-india.org for engineering and technical students without unauthorized third-party payment demands.",
+    "source_name": "AICTE Official Internship Portal",
+    "source_url": "https://internship.aicte-india.org/",
+    "publication_date": "2025-01-01",
+    "stance_toward_claim_pattern": "supporting",
+    "keywords": "aicte internship official portal btech engineering students"
+  },
+  {
+    "id": "fc_004",
+    "claim": "Central government scholarships in India are applied through scholarships.gov.in",
+    "evidence": "The National Scholarship Portal (NSP) at scholarships.gov.in is the official Government of India portal for verified central and state scholarship schemes. Beware of lookalike .com/.xyz domains asking for processing fees or bank OTPs.",
+    "source_name": "National Scholarship Portal (Government of India)",
+    "source_url": "https://scholarships.gov.in/",
+    "publication_date": "2025-01-01",
+    "stance_toward_claim_pattern": "supporting",
+    "keywords": "scholarship nsp government india student apply official"
+  },
+  {
+    "id": "fc_005",
+    "claim": "RBI or banks call customers asking for OTP, ATM PIN, KYC update via SMS link, or UPI PIN to prevent account freeze",
+    "evidence": "The Reserve Bank of India (RBI) Kehta Hai campaign states clearly that RBI and commercial banks never ask for OTP, PIN, CVV, passwords, or remote screen-sharing apps via phone, SMS, or WhatsApp.",
+    "source_name": "Reserve Bank of India (RBI Kehta Hai)",
+    "source_url": "https://rbikehtahai.rbi.org.in/",
+    "publication_date": "2025-01-20",
+    "stance_toward_claim_pattern": "contradicting",
+    "keywords": "rbi bank kyc account block freeze otp upi pin link"
+  },
+  {
+    "id": "fc_006",
+    "claim": "Scanning a UPI QR code or entering UPI PIN is required to receive money or cashback",
+    "evidence": "National Payments Corporation of India (NPCI) advisories confirm that a UPI PIN is required only to debit (send) money from your bank account, never to receive money, refunds, or prizes.",
+    "source_name": "NPCI Official UPI Safety Guidelines",
+    "source_url": "https://www.npci.org.in/what-we-do/upi/product-overview",
+    "publication_date": "2025-01-12",
+    "stance_toward_claim_pattern": "contradicting",
+    "keywords": "upi qr code pin receive money cashback refund scam"
+  },
+  {
+    "id": "fc_007",
+    "claim": "Government of India distributes free laptops, cash relief, or Rs 5000 subsidy via WhatsApp forward links",
+    "evidence": "PIB Fact Check repeatedly clarifies that viral WhatsApp forwards promising free laptops, cash payouts, or recharge subsidies through unofficial links are fraudulent phishing schemes.",
+    "source_name": "Press Information Bureau (PIB Fact Check)",
+    "source_url": "https://pib.gov.in/factcheck.aspx",
+    "publication_date": "2025-02-01",
+    "stance_toward_claim_pattern": "contradicting",
+    "keywords": "free laptop cash yojana whatsapp forward subsidy link government"
+  },
+  {
+    "id": "fc_008",
+    "claim": "Cybercrime incidents and financial scams in India can be reported via helpline 1930 or cybercrime.gov.in",
+    "evidence": "The Indian Cyber Crime Coordination Centre (I4C), Ministry of Home Affairs, operates the National Cyber Crime Reporting Portal at cybercrime.gov.in and the toll-free financial fraud helpline 1930.",
+    "source_name": "National Cyber Crime Reporting Portal (MHA)",
+    "source_url": "https://cybercrime.gov.in/",
+    "publication_date": "2025-01-01",
+    "stance_toward_claim_pattern": "supporting",
+    "keywords": "cybercrime 1930 report fraud india mha portal"
+  }
+]

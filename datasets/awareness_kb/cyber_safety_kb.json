@@ -1,0 +1,85 @@
+[
+  {
+    "id": "kb_internship",
+    "topic": "Identifying Fake Internships and Job Offers",
+    "question_patterns": "fake internship job offer recruitment verify company registration fee google tcs",
+    "guidance": {
+      "en": "How to verify an internship or job offer: (1) Legitimate companies like Google, Microsoft, TCS, and Infosys never demand registration fees, security deposits, or laptop fees from applicants. (2) Check the sender email domain — genuine recruiters email from official corporate domains (e.g., @google.com, @tcs.com), never Gmail/Yahoo or WhatsApp-only numbers. (3) Verify the job ID directly on the company's official career portal or AICTE internship portal (internship.aicte-india.org).",
+      "te": "నకిలీ ఇంటర్న్‌షిప్ లేదా జాబ్ ఆఫర్‌ను గుర్తించే విధానం: (1) Google, Microsoft, TCS, Infosys వంటి అసలైన కంపెనీలు రిజిస్ట్రేషన్ ఫీజు లేదా సెక్యూరిటీ డిపాజిట్ అడగవు. (2) పంపినవారి ఇమెయిల్ డొమైన్‌ను తనిఖీ చేయండి — అసలైన రిక్రూటర్లు అధికారిక కంపెనీ డొమైన్ నుంచే పంపిస్తారు, Gmail లేదా వ్యక్తిగత WhatsApp నంబర్ల నుంచి కాదు. (3) కంపెనీ అధికారిక కెరీర్ పోర్టల్ లేదా internship.aicte-india.org లో నేరుగా ధృవీకరించండి.",
+      "hi": "फर्जी इंटर्नशिप या नौकरी के प्रस्ताव की पहचान कैसे करें: (1) Google, Microsoft, TCS और Infosys जैसी वास्तविक कंपनियां कभी भी पंजीकरण शुल्क या सुरक्षा जमा नहीं मांगतीं। (2) भेजने वाले का ईमेल डोमेन जांचें — असली रिक्रूटर आधिकारिक कंपनी डोमेन से ईमेल करते हैं, Gmail या अज्ञात WhatsApp नंबर से नहीं। (3) सीधे कंपनी के आधिकारिक करियर पेज या internship.aicte-india.org पर सत्यापन करें।",
+      "ta": "போலி இன்டர்ன்ஷிப் அல்லது வேலை வாய்ப்பை அடையாளம் காண்பது எப்படி: (1) Google, Microsoft, TCS, Infosys போன்ற உண்மையான நிறுவனங்கள் பதிவு கட்டணம் கேட்காது. (2) அனுப்புநரின் மின்னஞ்சல் டொமைனை சரிபார்க்கவும் — அதிகாரப்பூர்வ நிறுவன டொமைனில் இருந்து மட்டுமே வரும், Gmail அல்லது தனிப்பட்ட WhatsApp மூலம் அல்ல. (3) நிறுவனத்தின் அதிகாரப்பூர்வ வேலை வாய்ப்பு இணையதளம் அல்லது internship.aicte-india.org இல் சரிபார்க்கவும்.",
+      "kn": "ನಕಲಿ ಇಂಟರ್ನ್‌ಶಿಪ್ ಅಥವಾ ಉದ್ಯೋಗದ ಆಫರ್ ಗುರುತಿಸುವುದು ಹೇಗೆ: (1) Google, Microsoft, TCS, Infosys ನಂತಹ ನಿಜವಾದ ಕಂಪನಿಗಳು ನೋಂದಣಿ ಶುಲ್ಕವನ್ನು ಕೇಳುವುದಿಲ್ಲ. (2) ಕಳುಹಿಸುವವರ ಇಮೇಲ್ ಡೊಮೇನ್ ಪರಿಶೀಲಿಸಿ — ಅಧಿಕೃತ ಕಂಪನಿ ಡೊಮೇನ್‌ನಿಂದ ಮಾತ್ರ ಬರುತ್ತದೆ, Gmail ಅಥವಾ WhatsApp ನಿಂದಲ್ಲ. (3) ಕಂಪನಿಯ ಅಧಿಕೃತ ಕರಿಯರ್ ಪೋರ್ಟಲ್ ಅಥವಾ internship.aicte-india.org ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ.",
+      "ml": "വ്യാജ ഇന്റേൺഷിപ്പോ ജോലി ഓഫറോ എങ്ങനെ തിരിച്ചറിയാം: (1) Google, Microsoft, TCS, Infosys തുടങ്ങിയ യഥാർത്ഥ കമ്പനികൾ രജിസ്ട്രേഷൻ ഫീസ് ആവശ്യപ്പെടാറില്ല. (2) അയച്ചയാളുടെ ഇമെയിൽ ഡൊമെയ്ൻ പരിശോധിക്കുക — ഔദ്യോഗിക കമ്പനി ഡൊമെയ്നിൽ നിന്നായിരിക്കും, Gmail അല്ലെങ്കിൽ WhatsApp വഴിയല്ല. (3) കമ്പനിയുടെ ഔദ്യോഗിക കരിയർ പോർട്ടലിലോ internship.aicte-india.org-ലോ നേരിട്ട് പരിശോധിക്കുക."
+    },
+    "sources": [
+      {"name": "AICTE Internship Portal", "url": "https://internship.aicte-india.org/"},
+      {"name": "Google Careers", "url": "https://careers.google.com/how-we-hire/"}
+    ]
+  },
+  {
+    "id": "kb_otp",
+    "topic": "OTP, PIN, and KYC Fraud Protection",
+    "question_patterns": "someone asking for otp pin cvv kyc bank account block freeze what should i do",
+    "guidance": {
+      "en": "Never share an OTP, ATM PIN, UPI PIN, CVV, or banking password with anyone — including callers claiming to be bank staff, RBI, police, or courier agents. Hang up immediately, do not click any KYC SMS link, and verify your account status only through your bank's official app or helpline.",
+      "te": "బ్యాంక్ సిబ్బంది, RBI లేదా పోలీసులమని చెప్పుకునే వారికి కూడా OTP, ATM PIN, UPI PIN లేదా CVV ఎప్పుడూ చెప్పకండి. వెంటనే కాల్ కట్ చేసి, SMS లింక్‌లను క్లిక్ చేయకుండా బ్యాంక్ అధికారిక యాప్ ద్వారా మాత్రమే తనిఖీ చేయండి.",
+      "hi": "किसी के भी साथ OTP, ATM PIN, UPI PIN, CVV या पासवर्ड साझा न करें — चाहे कॉल करने वाला बैंक, RBI या पुलिस होने का दावा करे। तुरंत कॉल काटें, KYC SMS लिंक पर क्लिक न करें और केवल आधिकारिक बैंक ऐप से जांच करें।",
+      "ta": "வங்கி ஊழியர், RBI அல்லது காவல்துறை என்று கூறினாலும் OTP, ATM PIN, UPI PIN அல்லது CVV-ஐ யாரிடமும் பகிர வேண்டாம். உடனே அழைப்பைத் துண்டித்து, அதிகாரப்பூர்வ வங்கி செயலி மூலம் மட்டுமே சரிபார்க்கவும்.",
+      "kn": "ಬ್ಯಾಂಕ್ ಸಿಬ್ಬಂದಿ, RBI ಅಥವಾ ಪೊಲೀಸ್ ಎಂದು ಹೇಳಿಕೊಂಡರೂ OTP, ATM PIN, UPI PIN ಅಥವಾ CVV ಅನ್ನು ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ. ತಕ್ಷಣ ಕರೆ ಕಡಿತಗೊಳಿಸಿ ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಆ್ಯಪ್ ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.",
+      "ml": "ബാങ്ക് ജീവനക്കാരോ RBI ഉദ്യോഗസ്ഥരോ ആണെന്ന് അവകാശപ്പെട്ടാലും OTP, ATM PIN, UPI PIN, CVV എന്നിവ ഒരിക്കലും പങ്കിടരുത്. ഉടൻ കോൾ കട്ട് ചെയ്ത് ഔദ്യോഗിക ബാങ്ക് ആപ്പ് വഴി പരിശോധിക്കുക."
+    },
+    "sources": [
+      {"name": "RBI Kehta Hai", "url": "https://rbikehtahai.rbi.org.in/"},
+      {"name": "CERT-In Advisories", "url": "https://www.cert-in.org.in/"}
+    ]
+  },
+  {
+    "id": "kb_phishing",
+    "topic": "Identifying Phishing Websites and Links",
+    "question_patterns": "phishing website link suspicious url domain check fake login",
+    "guidance": {
+      "en": "To spot a phishing website: (1) Inspect the exact registered domain before the first '/' (for example, 'sbi-kyc.xyz' is NOT 'sbi.co.in'). (2) Watch for hyphenated lookalikes, raw IP addresses, shortened URLs, and urgent countdowns. (3) Never enter credentials from an unsolicited SMS or WhatsApp link — paste the link into Digital Trust AI's Scam Link Checker first.",
+      "te": "ఫిషింగ్ వెబ్‌సైట్‌ను గుర్తించడానికి: (1) మొదటి '/' ముందు ఉన్న అసలు డొమైన్ పేరును గమనించండి (ఉదాహరణకు 'sbi-kyc.xyz' అసలైన 'sbi.co.in' కాదు). (2) అదనపు హైఫన్లు, IP అడ్రస్‌లు, అత్యవసర హెచ్చరికలను గమనించండి. (3) ముందుగా Digital Trust AI స్కామ్ లింక్ చెకర్‌లో తనిఖీ చేయండి.",
+      "hi": "फ़िशिंग वेबसाइट पहचानने के लिए: (1) पहले '/' से ठीक पहले का मुख्य डोमेन ध्यान से पढ़ें (जैसे 'sbi-kyc.xyz' असली 'sbi.co.in' नहीं है)। (2) नकली स्पेलिंग, IP पते और जल्दबाज़ी वाले संदेशों से सावधान रहें। (3) पहले Digital Trust AI के स्कैम लिंक चेकर से जांच करें।",
+      "ta": "ஃபிஷிங் இணையதளத்தை அடையாளம் காண: (1) முதல் '/' க்கு முன் உள்ள முதன்மை டொமைனை கவனமாகச் சரிபார்க்கவும். (2) போலி எழுத்துப்பிழை, IP முகவரி மற்றும் அவசர எச்சரிக்கைகளைத் தவிர்க்கவும். (3) Digital Trust AI லிங்க் செக்கர் மூலம் முதலில் சோதிக்கவும்.",
+      "kn": "ಫಿಶಿಂಗ್ ವೆಬ್‌ಸೈಟ್ ಗುರುತಿಸಲು: (1) ಮೊದಲ '/' ಗಿಂತ ಮೊದಲು ಇರುವ ನಿಜವಾದ ಡೊಮೇನ್ ಹೆಸರನ್ನು ಗಮನಿಸಿ. (2) ನಕಲಿ ಸ್ಪೆಲ್ಲಿಂಗ್, IP ವಿಳಾಸ ಮತ್ತು ತುರ್ತು ಎಚ್ಚರಿಕೆಗಳಿಂದ ಎಚ್ಚರವಾಗಿರಿ. (3) ಮೊದಲು Digital Trust AI ಲಿಂಕ್ ಚೆಕರ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ.",
+      "ml": "ഫിഷിംഗ് വെബ്സൈറ്റ് തിരിച്ചറിയാൻ: (1) ആദ്യ '/'ന് മുമ്പുള്ള യഥാർത്ഥ ഡൊമെയ്ൻ ശ്രദ്ധാപൂർവ്വം വായിക്കുക. (2) വ്യാജ സ്പെല്ലിംഗ്, IP വിലാസം, അടിയന്തിര മുന്നറിയിപ്പുകൾ എന്നിവ സൂക്ഷിക്കുക. (3) Digital Trust AI ലിങ്ക് ചെക്കറിൽ പരിശോധിച്ച് ഉറപ്പുവരുത്തുക."
+    },
+    "sources": [
+      {"name": "CERT-In", "url": "https://www.cert-in.org.in/"}
+    ]
+  },
+  {
+    "id": "kb_deepfake_voice",
+    "topic": "Recognizing Deepfake Voice and Audio Scams",
+    "question_patterns": "deepfake voice audio clone call emergency money ai voice",
+    "guidance": {
+      "en": "Deepfake voice scammers clone a relative's or manager's voice from social media clips and demand urgent money transfers. Protect yourself by: (1) Hanging up and calling the person back on their saved official number. (2) Asking a personal verification question only they would know. (3) Uploading saved voice notes to Digital Trust AI's Deepfake Audio module for acoustic inspection.",
+      "te": "డీప్‌ఫేక్ వాయిస్ స్కామర్లు బంధువులు లేదా మేనేజర్ల గొంతును క్లోన్ చేసి అత్యవసరంగా డబ్బు పంపమని అడుగుతారు. వెంటనే కాల్ కట్ చేసి మీ వద్ద ఉన్న అసలైన నంబర్‌కు తిరిగి కాల్ చేయండి, వ్యక్తిగత ప్రశ్న అడిగి నిర్ధారించుకోండి మరియు ఆడియోను Digital Trust AI లో పరీక్షించండి.",
+      "hi": "डीपफेक वॉइस स्कैमर रिश्तेदारों या अधिकारियों की आवाज़ क्लोन करके तुरंत पैसे मांगते हैं। कॉल काटकर उनके सहेजे गए असली नंबर पर वापस कॉल करें, कोई व्यक्तिगत सत्यापन प्रश्न पूछें और संदिग्ध ऑडियो को Digital Trust AI में जांचें।",
+      "ta": "டீப்ஃபேக் குரல் மோசடியாளர்கள் உறவினர் அல்லது மேலாளரின் குரலை நகலெடுத்து அவசர பணம் கேட்பார்கள். அழைப்பைத் துண்டித்து உங்கள் பழைய எண்ணில் திரும்ப அழைத்து உறுதிப்படுத்தவும்.",
+      "kn": "ಡೀಪ್‌ಫೇಕ್ ಧ್ವನಿ ವಂಚಕರು ಸಂಬಂಧಿಕರ ಅಥವಾ ಅಧಿಕಾರಿಗಳ ಧ್ವನಿಯನ್ನು ಅನುಕರಿಸಿ ತುರ್ತು ಹಣ ಕೇಳುತ್ತಾರೆ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ ಅವರ ಮೂಲ ಸಂಖ್ಯೆಗೆ ಮರಳಿ ಕರೆ ಮಾಡಿ ದೃಢೀಕರಿಸಿ.",
+      "ml": "ഡീപ്ഫേക്ക് വോയ്സ് തട്ടിപ്പുകാർ ബന്ധുക്കളുടെയോ മേലുദ്യോഗസ്ഥരുടെയോ ശബ്ദം അനുകരിച്ച് അടിയന്തിരമായി പണം ആവശ്യപ്പെടാം. കോൾ കട്ട് ചെയ്ത് യഥാർത്ഥ നമ്പറിൽ തിരികെ വിളിച്ച് ഉറപ്പുവരുത്തുക."
+    },
+    "sources": [
+      {"name": "Cybercrime India Portal", "url": "https://cybercrime.gov.in/"}
+    ]
+  },
+  {
+    "id": "kb_scholarship_and_reporting",
+    "topic": "Scholarship Scams and Official Cybercrime Reporting",
+    "question_patterns": "scholarship genuine report cybercrime police 1930 hall ticket exam result",
+    "guidance": {
+      "en": "To verify scholarship or exam/hall-ticket notices: check official government portals like scholarships.gov.in, ugc.gov.in, or your university's official .ac.in / .edu.in website. Never pay fees via random WhatsApp links or QR codes. To report cybercrime in India, call 1930 immediately or file a complaint at https://cybercrime.gov.in.",
+      "te": "స్కాలర్‌షిప్ లేదా పరీక్ష/హాల్‌టికెట్ నోటీసులను scholarships.gov.in, ugc.gov.in లేదా మీ విశ్వవిద్యాలయం అధికారిక .ac.in వెబ్‌సైట్‌లో మాత్రమే తనిఖీ చేయండి. సైబర్ నేరాన్ని నివేదించడానికి వెంటనే 1930 కు కాల్ చేయండి లేదా https://cybercrime.gov.in లో ఫిర్యాదు చేయండి.",
+      "hi": "छात्रवृत्ति या परीक्षा/हॉल-टिकट सूचनाओं की पुष्टि केवल scholarships.gov.in, ugc.gov.in या अपने विश्वविद्यालय की आधिकारिक .ac.in वेबसाइट पर करें। साइबर अपराध की रिपोर्ट करने के लिए तुरंत 1930 पर कॉल करें या https://cybercrime.gov.in पर शिकायत दर्ज करें।",
+      "ta": "உதவித்தொகை அல்லது தேர்வு/ஹால்-டிக்கெட் அறிவிப்புகளை scholarships.gov.in, ugc.gov.in அல்லது பல்கலைக்கழகத்தின் அதிகாரப்பூர்வ .ac.in இணையதளத்தில் சரிபார்க்கவும். சைபர் குற்றத்தை புகாரளிக்க 1930 அழைக்கவும் அல்லது https://cybercrime.gov.in பார்க்கவும்.",
+      "kn": "ವಿದ್ಯಾರ್ಥಿವೇತನ ಅಥವಾ ಪರೀಕ್ಷೆ/ಹಾಲ್-ಟಿಕೆಟ್ ಸೂಚನೆಗಳನ್ನು scholarships.gov.in, ugc.gov.in ಅಥವಾ ನಿಮ್ಮ ವಿಶ್ವವಿದ್ಯಾಲಯದ ಅಧಿಕೃತ .ac.in ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ. ಸೈಬರ್ ಅಪರಾಧವನ್ನು ವರದಿ ಮಾಡಲು 1930 ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ https://cybercrime.gov.in ಭೇಟಿ ನೀಡಿ.",
+      "ml": "സ്കോളർഷിപ്പ് അല്ലെങ്കിൽ പരീക്ഷ/ഹാൾ-ടിക്കറ്റ് അറിയിപ്പുകൾ scholarships.gov.in, ugc.gov.in അല്ലെങ്കിൽ സർവകലാശാലയുടെ ഔദ്യോഗിക .ac.in വെബ്സൈറ്റിൽ പരിശോധിക്കുക. സൈബർ കുറ്റകൃത്യങ്ങൾ റിപ്പോർട്ട് ചെയ്യാൻ 1930-ൽ വിളിക്കുക അല്ലെങ്കിൽ https://cybercrime.gov.in സന്ദർശിക്കുക."
+    },
+    "sources": [
+      {"name": "National Scholarship Portal", "url": "https://scholarships.gov.in/"},
+      {"name": "National Cyber Crime Reporting Portal", "url": "https://cybercrime.gov.in/"}
+    ]
+  }
+]
