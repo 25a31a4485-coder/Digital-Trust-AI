@@ -78,3 +78,25 @@ app.include_router(auth.router)
 app.include_router(analysis.router)
 app.include_router(community_admin.router)
 app.include_router(dashboard_history.router)
+
+
+@app.get("/", tags=["System & Configuration"])
+def root_status():
+    """Root application status and API navigation endpoint."""
+    cfg = get_settings()
+    return {
+        "application": cfg.APP_NAME,
+        "tagline": "Verify Before You Trust.",
+        "status": "online",
+        "environment": cfg.APP_ENV,
+        "api_prefix": "/api",
+        "documentation": "/docs",
+        "health": "/api/health",
+        "database_health": "/api/database/health",
+    }
+
+
+@app.get("/health", tags=["System & Configuration"])
+def root_health():
+    """Platform health-check alias delegating to /api/health."""
+    return system.api_health()

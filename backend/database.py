@@ -50,36 +50,40 @@ class DatabaseManager:
 
     def _build_config(self) -> Dict[str, Any]:
         settings = get_settings()
-        return {
-            "host": settings.MYSQL_HOST,
+        cfg: Dict[str, Any] = {
+            "host": settings.MYSQL_HOST.strip(),
             "port": settings.MYSQL_PORT,
-            "user": settings.MYSQL_USER,
+            "user": settings.MYSQL_USER.strip(),
             "password": settings.MYSQL_PASSWORD,
-            "database": settings.MYSQL_DATABASE,
+            "database": settings.MYSQL_DATABASE.strip(),
             "charset": "utf8mb4",
             "collation": "utf8mb4_unicode_ci",
             "autocommit": False,
-            "connection_timeout": 5,
+            "connection_timeout": 8,
         }
+        if settings.MYSQL_SSL_CA.strip():
+            cfg["ssl_ca"] = settings.MYSQL_SSL_CA.strip()
+            cfg["ssl_verify_cert"] = True
+        return cfg
 
     def init_pool(self) -> None:
         load_project_dotenv()
         get_settings.cache_clear()
         settings = get_settings()
         diag = settings.mysql_config_diagnostics()
-        if not diag["env_file_exists"]:
+        if not diag["mysql_host_configured"]:
             self._pool = None
             self._last_error = (
-                f"No .env file found at {diag['env_file_path']}. "
-                "Copy .env.example to .env and configure your MySQL credentials."
+                f"MYSQL_HOST is missing or uses a placeholder ('{settings.MYSQL_HOST}'). "
+                "Set your real MySQL hostname in environment variables (e.g., Render) or local .env."
             )
             logger.error(self._last_error)
             return
         if not diag["mysql_password_configured"]:
             self._pool = None
             self._last_error = (
-                f"MYSQL_PASSWORD is empty or still uses the placeholder in {diag['env_file_path']}. "
-                "Set your actual MySQL password in .env."
+                "MYSQL_PASSWORD is empty or uses the example placeholder. "
+                "Set MYSQL_PASSWORD in host environment variables (e.g., Render) or local .env."
             )
             logger.error(self._last_error)
             return
@@ -116,9 +120,10 @@ class DatabaseManager:
         if self._pool is None:
             settings = get_settings()
             raise DatabaseUnavailableError(
-                "MySQL database is unavailable. Verify MySQL Server 8.0 is running on "
+                "MySQL database is unavailable. Verify MySQL Server is reachable at "
                 f"{settings.MYSQL_HOST}:{settings.MYSQL_PORT}, database '{settings.MYSQL_DATABASE}' "
-                "exists (run database/schema.sql), and MYSQL_USER / MYSQL_PASSWORD in .env are valid. "
+                "exists (run database/schema.sql), and MYSQL_HOST, MYSQL_PORT, MYSQL_USER, "
+                "MYSQL_PASSWORD, MYSQL_DATABASE are configured via host environment variables or .env. "
                 f"Underlying error: {self._last_error or 'connection failed'}"
             )
         conn = None
@@ -224,9 +229,10 @@ class DatabaseManager:
                 "schema_ready": False,
                 "error": str(exc),
                 "setup_instructions": (
-                    "1. Ensure MySQL80 service is running. "
-                    "2. Create database and user from database/schema.sql. "
-                    "3. Set MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE in .env."
+                    "1. Ensure your MySQL 8.0 server is running and reachable. "
+                    "2. Create the database and schema from database/schema.sql. "
+                    "3. Set MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE "
+                    "in host environment variables (e.g., Render) or local .env."
                 ),
             }
 

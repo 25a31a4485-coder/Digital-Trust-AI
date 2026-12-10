@@ -257,3 +257,36 @@ def test_auth_and_database_disconnection_handling(monkeypatch):
 
     r_login = client.post("/api/auth/login", json={"email": "user@example.com", "password": "Password123!"})
     assert r_login.status_code == 503
+
+
+# --- 10. Deployment endpoints, CORS, and env-var MySQL config without .env ---
+def test_root_health_cors_and_cloud_env_mysql(monkeypatch, tmp_path):
+    r_root = client.get("/", headers={"Origin": "https://25a31a4485-coder.github.io"})
+    assert r_root.status_code == 200
+    assert r_root.json()["status"] == "online"
+    assert r_root.json()["documentation"] == "/docs"
+    assert r_root.headers.get("access-control-allow-origin") == "https://25a31a4485-coder.github.io"
+
+    r_health = client.get("/health")
+    assert r_health.status_code == 200
+    assert r_health.json()["status"] == "ok"
+
+    assert client.get("/docs").status_code == 200
+
+    # Simulate Render environment where no .env file exists on disk, using OS env vars instead
+    from backend import config as cfg_mod
+    from backend.database import DatabaseManager
+
+    missing_env = tmp_path / "missing.env"
+    monkeypatch.setattr(cfg_mod, "ROOT_ENV_FILE", missing_env)
+    monkeypatch.setattr(cfg_mod, "BACKEND_ENV_FILE", missing_env)
+
+    # Placeholder MYSQL_HOST should report host error, NOT missing .env
+    monkeypatch.setenv("MYSQL_HOST", "Cloud database host")
+    monkeypatch.setenv("MYSQL_PASSWORD", "some-secret")
+    mgr = DatabaseManager()
+    mgr.init_pool()
+    assert mgr._last_error is not None
+    assert "placeholder" in mgr._last_error
+    assert "No .env file found" not in mgr._last_error
+    cfg_mod.get_settings.cache_clear()

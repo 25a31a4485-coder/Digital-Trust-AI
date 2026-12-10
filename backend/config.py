@@ -15,12 +15,12 @@ BACKEND_ENV_FILE = BACKEND_DIR / ".env"
 
 
 def load_project_dotenv() -> Path:
-    """Load .env explicitly via python-dotenv from project root or backend directory."""
+    """Load .env via python-dotenv when present locally without overriding host env vars."""
     if ROOT_ENV_FILE.exists():
-        load_dotenv(dotenv_path=ROOT_ENV_FILE, override=True)
+        load_dotenv(dotenv_path=ROOT_ENV_FILE, override=False)
         return ROOT_ENV_FILE
     if BACKEND_ENV_FILE.exists():
-        load_dotenv(dotenv_path=BACKEND_ENV_FILE, override=True)
+        load_dotenv(dotenv_path=BACKEND_ENV_FILE, override=False)
         return BACKEND_ENV_FILE
     return ROOT_ENV_FILE
 
@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     MYSQL_PASSWORD: str = ""
     MYSQL_DATABASE: str = "digital_trust_db"
     MYSQL_POOL_SIZE: int = 10
+    MYSQL_SSL_CA: str = ""
 
     # Upload & resource limits
     UPLOAD_DIR: str = "uploads"
@@ -89,7 +90,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> List[str]:
-        return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
 
     @property
     def upload_path(self) -> Path:
@@ -176,11 +177,20 @@ class Settings(BaseSettings):
 
     def mysql_config_diagnostics(self) -> Dict[str, object]:
         """Return safe MySQL configuration diagnostics without exposing MYSQL_PASSWORD."""
+        env_exists = ROOT_ENV_FILE.exists() or BACKEND_ENV_FILE.exists()
+        host_val = (self.MYSQL_HOST or "").strip()
+        host_valid = bool(
+            host_val
+            and host_val.lower()
+            not in {"cloud database host", "your-mysql-host", "replace-with-your-mysql-host"}
+        )
         pwd_set = bool(self.MYSQL_PASSWORD and self.MYSQL_PASSWORD != "replace-with-your-mysql-password")
         return {
-            "env_file_exists": ROOT_ENV_FILE.exists() or BACKEND_ENV_FILE.exists(),
+            "config_source": "dotenv_file" if env_exists else "environment_variables",
+            "env_file_exists": env_exists,
             "env_file_path": str(ACTIVE_ENV_FILE),
             "mysql_host": self.MYSQL_HOST,
+            "mysql_host_configured": host_valid,
             "mysql_port": self.MYSQL_PORT,
             "mysql_user": self.MYSQL_USER,
             "mysql_database": self.MYSQL_DATABASE,

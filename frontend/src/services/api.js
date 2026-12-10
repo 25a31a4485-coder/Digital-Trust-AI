@@ -1,4 +1,22 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+function resolveApiBase() {
+  const raw = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+  if (!raw || raw === '/api') {
+    return '/api';
+  }
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (!parsed.pathname || parsed.pathname === '/') {
+        return `${raw}/api`;
+      }
+    } catch {
+      // keep raw if URL parsing fails
+    }
+  }
+  return raw;
+}
+
+const API_BASE = resolveApiBase();
 
 export function getStoredToken() {
   return localStorage.getItem('dtai_token');
