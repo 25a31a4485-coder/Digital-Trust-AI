@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, Trash2, ExternalLink, AlertCircle } from 'lucide-react';
-import { api } from '../services/api';
+import { api, resolveAttachmentUrl } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
+import { PhotoAttachmentControl, PhotoPreviewCard } from '../components/PhotoAttachmentControl';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
 
 const QUICK_PROMPTS = [
-  'How can I identify a fake internship?',
+  'Is this internship offer genuine?',
+  'How can I identify a phishing message?',
+  'Someone is asking me to pay money for a job. What should I do?',
+  'How do I report online fraud?',
   'Someone is asking for an OTP. What should I do?',
-  'How do I identify a phishing website?',
-  'How can I identify a deepfake voice?',
-  'How can I report cybercrime?',
 ];
 
 export function AssistantPage() {
@@ -17,22 +20,69 @@ export function AssistantPage() {
   const [sessionKey] = useState(() => `sess_${Date.now()}`);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const photoInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
 
   const sendMessage = async (textToSend) => {
-    const msg = (textToSend ?? input).trim();
-    if (!msg) return;
+    const isQuickPrompt = typeof textToSend === 'string';
+    const msg = (isQuickPrompt ? textToSend : input).trim();
+    const attachedPhoto = isQuickPrompt ? null : photoFile;
+    if (!msg && !attachedPhoto) return;
+
     setError('');
-    setMessages((prev) => [...prev, { role: 'user', text: msg }]);
-    setInput('');
+    const tempLocalUrl = attachedPhoto ? URL.createObjectURL(attachedPhoto) : '';
+    const userMsgId = `u_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: userMsgId,
+        role: 'user',
+        text: msg,
+        attachment: attachedPhoto ? { url: tempLocalUrl, filename: attachedPhoto.name, isTemp: true } : null,
+      },
+    ]);
+    if (!isQuickPrompt) {
+      setInput('');
+      setPhotoFile(null);
+    }
     setLoading(true);
     try {
-      const res = await api.assistantChat({
-        message: msg,
-        session_key: sessionKey,
-        output_language: language,
-      });
+      let res;
+      if (attachedPhoto) {
+        setUploadProgress(0);
+        const fd = new FormData();
+        fd.append('message', msg);
+        fd.append('session_key', sessionKey);
+        fd.append('output_language', language);
+        fd.append('photo', attachedPhoto);
+        res = await api.assistantChatWithPhoto(fd, setUploadProgress);
+        if (tempLocalUrl) URL.revokeObjectURL(tempLocalUrl);
+        if (res.attachment) {
+          setMessages((prev) =>
+            prev.map((item) => (item.id === userMsgId ? { ...item, attachment: res.attachment } : item))
+          );
+        }
+      } else {
+        res = await api.assistantChat({
+          message: msg,
+          session_key: sessionKey,
+          output_language: language,
+        });
+      }
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: res.reply, sources: res.sources || [], mode: res.response_mode },
@@ -41,6 +91,7 @@ export function AssistantPage() {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -75,6 +126,18 @@ export function AssistantPage() {
           </button>
         </div>
       </div>
+
+      <ModuleGuideCard
+        guideKey="assistant"
+        onTryExample={(question) => {
+          setError('');
+          const chosen =
+            typeof question === 'string'
+              ? question
+              : MODULE_GUIDES.assistant.example.questions[0];
+          setInput(chosen);
+        }}
+      />
 
       <div className="card" style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
@@ -112,6 +175,28 @@ export function AssistantPage() {
                   whiteSpace: 'pre-wrap',
                 }}
               >
+                {m.attachment?.url && (
+                  <div style={{ marginBottom: m.text ? '0.55rem' : 0 }}>
+                    <img
+                      src={resolveAttachmentUrl(m.attachment.url)}
+                      alt={m.attachment.filename || t('common.photoSelected')}
+                      style={{
+                        maxWidth: '260px',
+                        width: '100%',
+                        maxHeight: '220px',
+                        objectFit: 'contain',
+                        borderRadius: '8px',
+                        background: 'var(--white)',
+                        display: 'block',
+                      }}
+                    />
+                    {m.attachment.filename && (
+                      <small style={{ display: 'block', marginTop: '0.25rem', opacity: 0.9 }}>
+                        {m.attachment.filename}
+                      </small>
+                    )}
+                  </div>
+                )}
                 {m.text}
                 {m.sources?.length > 0 && (
                   <div style={{ marginTop: '0.65rem', paddingTop: '0.5rem', borderTop: '1px solid var(--slate-200)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.8rem' }}>
@@ -142,11 +227,31 @@ export function AssistantPage() {
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
         >
-          <VoiceInputButton onTranscript={(chunk) => setInput((p) => (p ? `${p} ${chunk}` : chunk))} disabled={loading} />
-          <div style={{ display: 'flex', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <VoiceInputButton onTranscript={(chunk) => setInput((p) => (p ? `${p} ${chunk}` : chunk))} disabled={loading} />
+            <PhotoAttachmentControl
+              file={photoFile}
+              onFileChange={setPhotoFile}
+              disabled={loading}
+              inlineButtonOnly
+              showPreview={false}
+              inputRefExternal={photoInputRef}
+              onError={setError}
+            />
+          </div>
+          <PhotoPreviewCard
+            file={photoFile}
+            previewUrl={photoPreviewUrl}
+            uploadProgress={uploadProgress}
+            onChangeClick={() => photoInputRef.current?.click()}
+            onRemove={() => setPhotoFile(null)}
+            disabled={loading}
+          />
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
             <input
               type="text"
               className="form-control"
+              style={{ flex: '1 1 220px', minWidth: 0 }}
               placeholder={t('assistant.placeholder')}
               value={input}
               onChange={(e) => setInput(e.target.value)}

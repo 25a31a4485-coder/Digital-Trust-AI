@@ -2,6 +2,8 @@
 
 from contextlib import asynccontextmanager
 import logging
+import threading
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,12 +23,37 @@ logging.basicConfig(
 logger = logging.getLogger("digital_trust.main")
 
 
+def _background_startup_warmup() -> None:
+    """Initialize MySQL pool and pre-warm lightweight models/JIT kernels without blocking port bind."""
+    t0 = time.perf_counter()
+    try:
+        db.init_pool()
+    except Exception as exc:
+        logger.warning("Background DB pool warmup error: %s", exc)
+    try:
+        from backend.modules.deepfake_audio.service import warmup_audio_pipeline
+        from backend.modules.deepfake_media.service import _get_face_cascade, load_media_model
+        from backend.modules.fake_news.service import load_news_model
+        from backend.modules.scam_links.service import load_url_model
+        from backend.modules.studentshield.service import load_student_model
+
+        load_news_model()
+        load_url_model()
+        load_student_model()
+        load_media_model()
+        _get_face_cascade()
+        warmup_audio_pipeline()
+    except Exception as exc:
+        logger.warning("Background model warmup skipped: %s", exc)
+    logger.info("Background startup warmup finished in %.1fms", (time.perf_counter() - t0) * 1000.0)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.upload_path.mkdir(parents=True, exist_ok=True)
     settings.models_path.mkdir(parents=True, exist_ok=True)
-    db.init_pool()
+    threading.Thread(target=_background_startup_warmup, daemon=True, name="dtai-warmup").start()
     yield
     logger.info("Shutting down Digital Trust AI backend.")
 
@@ -50,7 +77,19 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
+    expose_headers=["X-Process-Time-Ms"],
 )
+
+
+@app.middleware("http")
+async def request_timing_middleware(request: Request, call_next):
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.1f}"
+    if elapsed_ms > 500.0:
+        logger.info("Slow HTTP %s %s -> %s in %.1fms", request.method, request.url.path, response.status_code, elapsed_ms)
+    return response
 
 
 @app.exception_handler(DatabaseUnavailableError)

@@ -20,6 +20,7 @@ from backend.config import get_settings
 PRIVATE_HOSTNAMES = {"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"}
 
 ALLOWED_AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".flac", ".m4a", ".webm"}
+ALLOWED_PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 ALLOWED_DOC_EXTS = {".txt", ".md", ".csv"}
@@ -130,6 +131,7 @@ async def save_validated_upload(
     subdir: str,
     allowed_exts: Set[str],
     max_size_mb: int,
+    verify_image: bool = False,
 ) -> Tuple[Path, str, int]:
     """Read, validate extension/size/non-empty content, hash, and store upload safely."""
     settings = get_settings()
@@ -149,6 +151,18 @@ async def save_validated_upload(
     if len(content) > max_bytes:
         raise SecurityValidationError(f"Uploaded file exceeds the {max_size_mb} MB limit.")
 
+    if verify_image:
+        from PIL import Image, UnidentifiedImageError
+        import io
+
+        try:
+            with Image.open(io.BytesIO(content)) as img_check:
+                img_check.verify()
+        except (UnidentifiedImageError, OSError, ValueError) as exc:
+            raise SecurityValidationError(
+                "Uploaded file is not a valid or readable image (JPG, JPEG, PNG, WEBP)."
+            ) from exc
+
     target_dir = settings.upload_path / subdir
     target_dir.mkdir(parents=True, exist_ok=True)
     safe_name = f"{uuid.uuid4().hex}{ext}"
@@ -157,6 +171,11 @@ async def save_validated_upload(
 
     sha256_hex = hashlib.sha256(content).hexdigest()
     return dest, sha256_hex, len(content)
+
+
+def build_attachment_url(subdir: str, stored_filename: str) -> str:
+    """Return the safe API path used by the UI to display persisted photo attachments."""
+    return f"/api/attachments/{subdir}/{stored_filename}"
 
 
 def redact_pii(text: str) -> str:

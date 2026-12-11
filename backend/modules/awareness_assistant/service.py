@@ -109,13 +109,21 @@ def chat_with_assistant(
     output_language: str = "en",
     session_key: Optional[str] = None,
     user_id: Optional[int] = None,
+    attachment: Optional[Dict[str, Any]] = None,
+    photo_context_note: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Answer user cybersecurity questions grounded in verified RAG KB and optional LLM."""
     sess = session_key or uuid.uuid4().hex
-    lang_detected = detect_language(message)
-    docs = _retrieve_kb_docs(message, top_k=2)
+    clean_message = (message or "").strip()
+    retrieval_query = clean_message or (
+        "How do I identify a fake internship, phishing screenshot, or QR code scam?"
+    )
+    if photo_context_note:
+        retrieval_query = f"{retrieval_query} {photo_context_note}".strip()
+    lang_detected = detect_language(clean_message or retrieval_query)
+    docs = _retrieve_kb_docs(retrieval_query, top_k=2)
 
-    llm_reply = _call_optional_llm(message, docs, output_language) if docs else None
+    llm_reply = _call_optional_llm(retrieval_query, docs, output_language) if docs else None
     sources: List[Dict[str, str]] = []
     for d in docs:
         sources.extend(d.get("sources", []))
@@ -138,13 +146,23 @@ def chat_with_assistant(
             reply_text = "Verify links, OTPs, and payment requests through official channels before acting."
         response_mode = "verified_rag_general"
 
+    if photo_context_note:
+        reply_text = f"{photo_context_note}\n\n{reply_text}"
+
     disclaimer = DISCLAIMER_BY_LANG.get(output_language, DISCLAIMER_BY_LANG["en"])
     full_reply = f"{reply_text}\n\n{disclaimer}"
+
+    stored_user_msg = clean_message or (
+        f"[Photo attached: {attachment.get('filename', 'image')}]" if attachment else ""
+    )
+    user_sources_payload: Any = (
+        {"sources": [], "attachment": attachment} if attachment else []
+    )
 
     try:
         db.execute(
             "INSERT INTO chat_history (user_id, session_key, role, language, message_text, sources_json) VALUES (%s, %s, 'user', %s, %s, %s)",
-            (user_id, sess, output_language, message[:4000], json.dumps([])),
+            (user_id, sess, output_language, stored_user_msg[:4000], json.dumps(user_sources_payload, ensure_ascii=False)),
         )
         db.execute(
             "INSERT INTO chat_history (user_id, session_key, role, language, message_text, sources_json) VALUES (%s, %s, 'assistant', %s, %s, %s)",
@@ -159,6 +177,7 @@ def chat_with_assistant(
         "output_language": output_language,
         "reply": full_reply,
         "sources": sources,
+        "attachment": attachment,
         "response_mode": response_mode,
         "llm_configured": get_settings().external_services_status()["llm_assistant"]["configured"],
     }

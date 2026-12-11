@@ -54,6 +54,13 @@
     "micDenied": "Microphone permission denied. Enable microphone access in browser settings or type manually.",
     "micNoDevice": "No microphone device detected. Please type your input manually.",
     "uploadPrompt": "Upload File",
+    "browsePhotos": "Browse Photos",
+    "changePhoto": "Change Photo",
+    "removePhoto": "Remove",
+    "photoHint": "JPG, JPEG, PNG, WEBP",
+    "invalidPhotoType": "Unsupported file format. Please select a JPG, JPEG, PNG, or WEBP image.",
+    "photoSelected": "Attached Photo",
+    "uploading": "Uploading",
     "requiredField": "Please enter valid content before submitting.",
     "authRequired": "Please sign in to access this feature."
   },

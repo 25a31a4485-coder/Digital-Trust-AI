@@ -4,6 +4,8 @@ import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
 
 export function FactCheckPage() {
   const { t, language } = useLanguage();
@@ -51,6 +53,14 @@ export function FactCheckPage() {
           <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{t('factCheck.subtitle')}</p>
         </div>
       </div>
+
+      <ModuleGuideCard
+        guideKey="factCheck"
+        onTryExample={() => {
+          setError('');
+          setClaim(MODULE_GUIDES.factCheck.example.value);
+        }}
+      />
 
       <div className="card">
         <form onSubmit={handleSubmit}>

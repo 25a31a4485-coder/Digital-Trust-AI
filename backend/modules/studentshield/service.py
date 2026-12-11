@@ -2,6 +2,7 @@
 
 import logging
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -13,10 +14,13 @@ from backend.modules.fact_checking.service import verify_claim
 from backend.modules.multilingual.service import detect_language
 from backend.modules.risk_engine.engine import assess_unified_risk
 from backend.modules.scam_links.service import analyze_url
+from ml.inference.loader import resolve_model_path
 
 logger = logging.getLogger("digital_trust.studentshield")
 
+_STUDENT_LOCK = threading.Lock()
 _STUDENT_MODEL_CACHE: Optional[Dict[str, Any]] = None
+_STUDENT_MODEL_CHECKED = False
 
 OFFICIAL_ORG_DOMAINS: Dict[str, List[str]] = {
     "Google": ["google.com", "careers.google.com", "buildyourfuture.withgoogle.com"],
@@ -51,15 +55,17 @@ URGENCY_AND_IMPERSONATION_PATTERNS = re.compile(
 )
 
 
-def load_student_model() -> Optional[Dict[str, Any]]:
-    global _STUDENT_MODEL_CACHE
-    if _STUDENT_MODEL_CACHE is not None:
+def load_student_model(force_reload: bool = False) -> Optional[Dict[str, Any]]:
+    global _STUDENT_MODEL_CACHE, _STUDENT_MODEL_CHECKED
+    if not force_reload and _STUDENT_MODEL_CHECKED:
         return _STUDENT_MODEL_CACHE
-    path = get_settings().models_path / "studentshield_model.joblib"
-    if path.exists():
-        _STUDENT_MODEL_CACHE = joblib.load(path)
-        return _STUDENT_MODEL_CACHE
-    return None
+    with _STUDENT_LOCK:
+        if not force_reload and _STUDENT_MODEL_CHECKED:
+            return _STUDENT_MODEL_CACHE
+        path = resolve_model_path("studentshield_model.joblib")
+        _STUDENT_MODEL_CACHE = joblib.load(path) if path else None
+        _STUDENT_MODEL_CHECKED = True
+    return _STUDENT_MODEL_CACHE
 
 
 def _detect_claimed_org(text: str) -> Optional[str]:
@@ -171,8 +177,8 @@ def analyze_student_offer(
             explain_signal_metrics(
                 method="FeatureImportance",
                 metrics=[],
-                summary="Trained StudentShield classifier artifact not loaded.",
-                limitations="Run training/train/train_studentshield.py to train on labeled student scam datasets.",
+                summary="Model not trained or unavailable. Please complete model training.",
+                limitations="Run python -m ml.training.pipeline --target studentshield to train on labeled student scam datasets.",
             ),
         )
 

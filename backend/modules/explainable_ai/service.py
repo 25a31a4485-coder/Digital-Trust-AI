@@ -1,16 +1,17 @@
 """Module 4: Explainable AI — SHAP, LIME, Feature Importance, Text Highlighting, Acoustic & Forensic Attribution."""
 
 import logging
+import threading
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from lime.lime_text import LimeTextExplainer
 import numpy as np
-import shap
 
 from backend.modules.multilingual.service import translate_key
 from backend.schemas.common import ExplanationBlock, FeatureContribution
 
 logger = logging.getLogger("digital_trust.xai")
+_EXPLAINER_LOCK = threading.Lock()
+_TREE_EXPLAINER_CACHE: Dict[int, Any] = {}
 
 XAI_LIMITATIONS_TEXT: Dict[str, str] = {
     "en": "Explanations reflect features weighted by the statistical/ML model on this input and are not standalone factual proof.",
@@ -73,6 +74,8 @@ def explain_linear_text_model(
     # 2. Local model-agnostic LIME perturbation for short-to-medium texts
     if use_lime and len(text.split()) >= 4:
         try:
+            from lime.lime_text import LimeTextExplainer
+
             explainer = LimeTextExplainer(class_names=list(class_names), random_state=42)
             exp = explainer.explain_instance(
                 text[:2500],
@@ -127,7 +130,16 @@ def explain_tabular_tree_model(
     method_used = "SHAP"
 
     try:
-        explainer = shap.TreeExplainer(model)
+        model_key = id(model)
+        explainer = _TREE_EXPLAINER_CACHE.get(model_key)
+        if explainer is None:
+            import shap
+
+            with _EXPLAINER_LOCK:
+                explainer = _TREE_EXPLAINER_CACHE.get(model_key)
+                if explainer is None:
+                    explainer = shap.TreeExplainer(model)
+                    _TREE_EXPLAINER_CACHE[model_key] = explainer
         shap_vals = explainer.shap_values(feature_vector)
         if isinstance(shap_vals, list):
             vals = np.asarray(shap_vals[-1])[0]

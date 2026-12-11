@@ -2,18 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Settings, Database, Server } from 'lucide-react';
 import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
+import { DatabaseStatusBanner } from '../components/DatabaseStatusBanner';
 
 export function SettingsPage() {
   const { t, language, setLanguage, languages } = useLanguage();
   const [health, setHealth] = useState(null);
-  const [dbHealth, setDbHealth] = useState(null);
-  const [dbError, setDbError] = useState('');
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => {});
-    api.dbHealth()
-      .then(setDbHealth)
-      .catch((err) => setDbError(err.message));
   }, []);
 
   return (
@@ -38,16 +34,7 @@ export function SettingsPage() {
           <Database size={20} color="#0D9488" />
           <h3 style={{ margin: 0 }}>MySQL Database Health (digital_trust_db)</h3>
         </div>
-        {dbHealth ? (
-          <div style={{ fontSize: '0.9rem' }}>
-            <div><strong>Status:</strong> Connected (MySQL {dbHealth.mysql_version})</div>
-            <div><strong>Tables Ready:</strong> {dbHealth.tables_found} / {dbHealth.required_tables_count}</div>
-          </div>
-        ) : (
-          <div className="alert alert-error" style={{ marginBottom: 0 }}>
-            {dbError || 'Checking database health...'}
-          </div>
-        )}
+        <DatabaseStatusBanner />
       </div>
 
       {health && (

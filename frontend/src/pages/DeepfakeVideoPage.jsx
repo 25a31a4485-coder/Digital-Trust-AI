@@ -3,11 +3,14 @@ import { Video, Upload, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
 
 export function DeepfakeVideoPage() {
   const { t, language } = useLanguage();
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [stageInfo, setStageInfo] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,6 +19,7 @@ export function DeepfakeVideoPage() {
     const f = e.target.files?.[0] || null;
     setFile(f);
     setResult(null);
+    setStageInfo(null);
     setError('');
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(f ? URL.createObjectURL(f) : '');
@@ -23,23 +27,31 @@ export function DeepfakeVideoPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (!file) {
       setError(t('common.requiredField'));
       return;
     }
     setLoading(true);
+    setUploadProgress(0);
+    setStageInfo({ stage: 'Uploading video', progress: 0 });
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('media_kind', 'video');
       fd.append('output_language', language);
-      const res = await api.analyzeMedia(fd);
+      const res = await api.runBackgroundJob(api.submitMediaJob, fd, {
+        onUploadProgress: setUploadProgress,
+        onStageChange: setStageInfo,
+      });
       setResult(res);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
+      setStageInfo(null);
     }
   };
 
@@ -60,6 +72,8 @@ export function DeepfakeVideoPage() {
         </div>
       </div>
 
+      <ModuleGuideCard guideKey="deepfakeVideo" />
+
       <div className="card">
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -78,6 +92,16 @@ export function DeepfakeVideoPage() {
             <div className="alert alert-error">
               <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
               <span>{error}</span>
+            </div>
+          )}
+
+          {loading && stageInfo && (
+            <div className="alert alert-info">
+              <span>
+                {typeof uploadProgress === 'number' && uploadProgress < 100
+                  ? `Uploading (${uploadProgress}%)`
+                  : `${stageInfo.stage || t('common.analyzing')} (${stageInfo.progress ?? 0}%)`}
+              </span>
             </div>
           )}
 

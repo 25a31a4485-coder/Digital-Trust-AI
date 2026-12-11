@@ -4,6 +4,10 @@ import { api } from '../services/api';
 import { useAuth } from '../hooks/AuthContext';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
+import { PhotoAttachmentControl } from '../components/PhotoAttachmentControl';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
+import { DatabaseStatusBanner } from '../components/DatabaseStatusBanner';
 
 export function CommunityPage() {
   const { t, language } = useLanguage();
@@ -20,6 +24,7 @@ export function CommunityPage() {
   const [entity, setEntity] = useState('');
   const [description, setDescription] = useState('');
   const [evidenceFile, setEvidenceFile] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const loadReports = async () => {
@@ -56,6 +61,7 @@ export function CommunityPage() {
     setSubmitting(true);
     try {
       if (evidenceFile) {
+        setUploadProgress(0);
         const fd = new FormData();
         fd.append('category', category);
         fd.append('title', title.trim());
@@ -63,7 +69,7 @@ export function CommunityPage() {
         if (entity.trim()) fd.append('suspected_url_or_entity', entity.trim());
         fd.append('report_language', language);
         fd.append('evidence_file', evidenceFile);
-        await api.submitReportWithEvidence(fd);
+        await api.submitReportWithEvidence(fd, setUploadProgress);
       } else {
         await api.submitReport({
           category,
@@ -83,6 +89,7 @@ export function CommunityPage() {
       setError(err.message);
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -102,6 +109,21 @@ export function CommunityPage() {
           <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{t('community.subtitle')}</p>
         </div>
       </div>
+
+      <DatabaseStatusBanner />
+
+      <ModuleGuideCard
+        guideKey="community"
+        onTryExample={() => {
+          const ex = MODULE_GUIDES.community.example.value;
+          setError('');
+          setSubmitMsg('');
+          setCategory(ex.category);
+          setTitle(ex.title);
+          setEntity(ex.entity);
+          setDescription(ex.description);
+        }}
+      />
 
       {disclaimer && (
         <div className="alert alert-info">
@@ -165,7 +187,13 @@ export function CommunityPage() {
 
             <div className="form-group">
               <label className="form-label">{t('community.evidence')}</label>
-              <input type="file" accept=".png,.jpg,.jpeg,.webp" className="form-control" onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)} />
+              <PhotoAttachmentControl
+                file={evidenceFile}
+                onFileChange={setEvidenceFile}
+                disabled={submitting}
+                uploadProgress={uploadProgress}
+                onError={setError}
+              />
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={submitting || !user}>

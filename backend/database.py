@@ -5,6 +5,8 @@ IMPORTANT: Never silently fall back to SQLite or JSON storage if MySQL is unavai
 
 from contextlib import contextmanager
 import logging
+import threading
+import time
 from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple
 
 import mysql.connector
@@ -34,6 +36,7 @@ REQUIRED_TABLES = [
     "user_feedback",
     "admin_users",
     "audit_logs",
+    "model_training_records",
 ]
 
 
@@ -47,6 +50,9 @@ class DatabaseManager:
     def __init__(self) -> None:
         self._pool: Optional[MySQLConnectionPool] = None
         self._last_error: Optional[str] = None
+        self._last_fail_ts: float = 0.0
+        self._pool_lock = threading.Lock()
+        self._retry_cooldown_sec: float = 5.0
 
     def _build_config(self) -> Dict[str, Any]:
         settings = get_settings()
@@ -59,59 +65,79 @@ class DatabaseManager:
             "charset": "utf8mb4",
             "collation": "utf8mb4_unicode_ci",
             "autocommit": False,
-            "connection_timeout": 8,
+            "connection_timeout": 4,
         }
         if settings.MYSQL_SSL_CA.strip():
             cfg["ssl_ca"] = settings.MYSQL_SSL_CA.strip()
             cfg["ssl_verify_cert"] = True
+        elif settings.MYSQL_SSL_REQUIRED:
+            cfg["ssl_disabled"] = False
         return cfg
 
-    def init_pool(self) -> None:
-        load_project_dotenv()
-        get_settings.cache_clear()
-        settings = get_settings()
-        diag = settings.mysql_config_diagnostics()
-        if not diag["mysql_host_configured"]:
-            self._pool = None
-            self._last_error = (
-                f"MYSQL_HOST is missing or uses a placeholder ('{settings.MYSQL_HOST}'). "
-                "Set your real MySQL hostname in environment variables (e.g., Render) or local .env."
-            )
-            logger.error(self._last_error)
+    def init_pool(self, force: bool = False) -> None:
+        if not force and self._pool is not None:
             return
-        if not diag["mysql_password_configured"]:
-            self._pool = None
-            self._last_error = (
-                "MYSQL_PASSWORD is empty or uses the example placeholder. "
-                "Set MYSQL_PASSWORD in host environment variables (e.g., Render) or local .env."
-            )
-            logger.error(self._last_error)
+        if not force and self._last_fail_ts and (time.monotonic() - self._last_fail_ts) < self._retry_cooldown_sec:
             return
-        try:
-            cfg = self._build_config()
-            self._pool = MySQLConnectionPool(
-                pool_name="digital_trust_pool",
-                pool_size=max(2, min(settings.MYSQL_POOL_SIZE, 32)),
-                pool_reset_session=True,
-                **cfg,
-            )
-            self._last_error = None
-            logger.info(
-                "MySQL connection pool initialized for %s@%s:%s/%s",
-                settings.MYSQL_USER,
-                settings.MYSQL_HOST,
-                settings.MYSQL_PORT,
-                settings.MYSQL_DATABASE,
-            )
-        except MySQLError as exc:
-            self._pool = None
-            self._last_error = str(exc)
-            logger.error("Failed to initialize MySQL connection pool: %s", exc)
+        with self._pool_lock:
+            if not force and self._pool is not None:
+                return
+            if not force and self._last_fail_ts and (time.monotonic() - self._last_fail_ts) < self._retry_cooldown_sec:
+                return
+            t0 = time.perf_counter()
+            load_project_dotenv()
+            get_settings.cache_clear()
+            settings = get_settings()
+            diag = settings.mysql_config_diagnostics()
+            if not diag["mysql_host_configured"]:
+                self._pool = None
+                self._last_fail_ts = time.monotonic()
+                self._last_error = (
+                    f"MYSQL_HOST is missing or uses a placeholder ('{settings.MYSQL_HOST}'). "
+                    "Set your real MySQL hostname in environment variables (e.g., Render) or local .env."
+                )
+                logger.error(self._last_error)
+                return
+            if not diag["mysql_password_configured"]:
+                self._pool = None
+                self._last_fail_ts = time.monotonic()
+                self._last_error = (
+                    "MYSQL_PASSWORD is empty or uses the example placeholder. "
+                    "Set MYSQL_PASSWORD in host environment variables (e.g., Render) or local .env."
+                )
+                logger.error(self._last_error)
+                return
+            try:
+                cfg = self._build_config()
+                self._pool = MySQLConnectionPool(
+                    pool_name="digital_trust_pool",
+                    pool_size=max(2, min(settings.MYSQL_POOL_SIZE, 32)),
+                    pool_reset_session=True,
+                    **cfg,
+                )
+                self._last_error = None
+                self._last_fail_ts = 0.0
+                logger.info(
+                    "MySQL connection pool initialized in %.1fms for %s@%s:%s/%s (pool_size=%d)",
+                    (time.perf_counter() - t0) * 1000.0,
+                    settings.MYSQL_USER,
+                    settings.MYSQL_HOST,
+                    settings.MYSQL_PORT,
+                    settings.MYSQL_DATABASE,
+                    max(2, min(settings.MYSQL_POOL_SIZE, 32)),
+                )
+            except MySQLError as exc:
+                self._pool = None
+                self._last_fail_ts = time.monotonic()
+                self._last_error = str(exc)
+                logger.error("Failed to initialize MySQL connection pool (%.1fms): %s", (time.perf_counter() - t0) * 1000.0, exc)
 
     def reset_pool(self) -> None:
-        self._pool = None
-        self._last_error = None
-        get_settings.cache_clear()
+        with self._pool_lock:
+            self._pool = None
+            self._last_error = None
+            self._last_fail_ts = 0.0
+            get_settings.cache_clear()
 
     @contextmanager
     def get_connection(self) -> Generator[Any, None, None]:
@@ -187,6 +213,8 @@ class DatabaseManager:
 
     def check_health(self) -> Dict[str, Any]:
         settings = get_settings()
+        if self._pool is None:
+            self.init_pool(force=True)
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()

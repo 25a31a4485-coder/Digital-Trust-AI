@@ -51,7 +51,8 @@ class Settings(BaseSettings):
     MYSQL_USER: str = "digital_trust_user"
     MYSQL_PASSWORD: str = ""
     MYSQL_DATABASE: str = "digital_trust_db"
-    MYSQL_POOL_SIZE: int = 10
+    MYSQL_POOL_SIZE: int = 5
+    MYSQL_SSL_REQUIRED: bool = False
     MYSQL_SSL_CA: str = ""
 
     # Upload & resource limits
@@ -83,8 +84,10 @@ class Settings(BaseSettings):
     GOOGLE_FACT_CHECK_API_KEY: str = ""
     SERPER_API_KEY: str = ""
 
-    # Model paths
+    # Model paths & Render persistent storage options
     MODELS_DIR: str = "backend/models/artifacts"
+    MODEL_STORAGE_DIR: str = ""
+    MODEL_DOWNLOAD_MANIFEST_URL: str = ""
     VECTOR_INDEX_DIR: str = "backend/models/vector_store"
     ENABLE_PRETRAINED_TRANSFORMERS: bool = True
 
@@ -99,7 +102,8 @@ class Settings(BaseSettings):
 
     @property
     def models_path(self) -> Path:
-        p = Path(self.MODELS_DIR)
+        raw = self.MODEL_STORAGE_DIR.strip() or self.MODELS_DIR
+        p = Path(raw)
         return p if p.is_absolute() else PROJECT_ROOT / p
 
     @property

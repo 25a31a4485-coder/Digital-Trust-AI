@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../hooks/AuthContext';
 import { useLanguage } from '../hooks/LanguageContext';
+import { DatabaseStatusBanner } from '../components/DatabaseStatusBanner';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -16,6 +17,7 @@ export function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (!email.trim() || !password) {
       setError(t('common.requiredField'));
@@ -42,6 +44,7 @@ export function LoginPage() {
           <LogIn size={22} color="#1D4ED8" />
           <h1 style={{ margin: 0, fontSize: '1.35rem' }}>{t('auth.loginTitle')}</h1>
         </div>
+        <DatabaseStatusBanner compact />
         {error && (
           <div className="alert alert-error">
             <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />

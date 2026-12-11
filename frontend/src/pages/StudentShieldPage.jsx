@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import { GraduationCap, Search, AlertCircle } from 'lucide-react';
-import { api } from '../services/api';
+import { api, resolveAttachmentUrl } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
-import { RiskResultPanel } from '../components/RiskResultPanel';
+import { PhotoAttachmentControl } from '../components/PhotoAttachmentControl';
+import { RiskResultPanel, riskBadgeClass } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
 
 export function StudentShieldPage() {
   const { t, language } = useLanguage();
   const [text, setText] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [conversation, setConversation] = useState([]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,18 +22,43 @@ export function StudentShieldPage() {
     e.preventDefault();
     setError('');
     setResult(null);
-    if (text.trim().length < 10) {
+    const trimmed = text.trim();
+    if (!photoFile && trimmed.length < 10) {
       setError(t('common.requiredField'));
       return;
     }
     setLoading(true);
     try {
-      const res = await api.analyzeStudentOffer({ text: text.trim(), output_language: language });
+      let res;
+      if (photoFile) {
+        setUploadProgress(0);
+        const fd = new FormData();
+        fd.append('text', trimmed);
+        fd.append('output_language', language);
+        fd.append('photo', photoFile);
+        res = await api.analyzeStudentOfferWithPhoto(fd, setUploadProgress);
+      } else {
+        res = await api.analyzeStudentOffer({ text: trimmed, output_language: language });
+      }
       setResult(res);
+      setConversation((prev) => [
+        ...prev,
+        {
+          id: res.scan_id || Date.now(),
+          text: trimmed,
+          attachment: res.attachment || null,
+          category: res.category_prediction,
+          riskLevel: res.risk_assessment?.risk_level,
+          summary: res.risk_assessment?.summary,
+        },
+      ]);
+      setPhotoFile(null);
+      if (trimmed) setText('');
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -47,6 +78,14 @@ export function StudentShieldPage() {
           <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{t('studentShield.subtitle')}</p>
         </div>
       </div>
+
+      <ModuleGuideCard
+        guideKey="studentShield"
+        onTryExample={() => {
+          setError('');
+          setText(MODULE_GUIDES.studentShield.example.value);
+        }}
+      />
 
       <div className="card">
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.95rem' }}>
@@ -78,6 +117,15 @@ export function StudentShieldPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
+            <div style={{ marginTop: '0.65rem' }}>
+              <PhotoAttachmentControl
+                file={photoFile}
+                onFileChange={setPhotoFile}
+                disabled={loading}
+                uploadProgress={uploadProgress}
+                onError={setError}
+              />
+            </div>
           </div>
 
           {error && (
@@ -93,6 +141,70 @@ export function StudentShieldPage() {
           </button>
         </form>
       </div>
+
+      {conversation.length > 0 && (
+        <div className="card" style={{ marginTop: '1.15rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {conversation.map((item) => (
+              <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <div
+                    style={{
+                      maxWidth: '85%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '12px',
+                      background: 'var(--royal-600)',
+                      color: 'var(--white)',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {item.attachment?.url && (
+                      <div style={{ marginBottom: item.text ? '0.55rem' : 0 }}>
+                        <img
+                          src={resolveAttachmentUrl(item.attachment.url)}
+                          alt={item.attachment.filename || t('common.photoSelected')}
+                          style={{
+                            maxWidth: '280px',
+                            width: '100%',
+                            maxHeight: '220px',
+                            objectFit: 'contain',
+                            borderRadius: '8px',
+                            background: 'var(--white)',
+                            display: 'block',
+                          }}
+                        />
+                        <small style={{ display: 'block', marginTop: '0.25rem', opacity: 0.9 }}>
+                          {item.attachment.filename}
+                        </small>
+                      </div>
+                    )}
+                    {item.text && <div>{item.text}</div>}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                  <div
+                    style={{
+                      maxWidth: '85%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '12px',
+                      background: 'var(--slate-50)',
+                      border: '1px solid var(--slate-200)',
+                      color: 'var(--slate-900)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                      <strong>{item.category}</strong>
+                      {item.riskLevel && <span className={riskBadgeClass(item.riskLevel)}>{item.riskLevel}</span>}
+                    </div>
+                    {item.summary && <div style={{ fontSize: '0.88rem', lineHeight: 1.5 }}>{item.summary}</div>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {result && (
         <>

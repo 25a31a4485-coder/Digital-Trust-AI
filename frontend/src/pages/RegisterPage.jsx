@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus, AlertCircle } from 'lucide-react';
 import { useAuth } from '../hooks/AuthContext';
 import { useLanguage } from '../hooks/LanguageContext';
+import { DatabaseStatusBanner } from '../components/DatabaseStatusBanner';
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -18,6 +19,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (fullName.trim().length < 2 || !email.trim() || password.length < 8) {
       setError('Full name (2+ chars), valid email, and password (8+ chars) are required.');
@@ -47,6 +49,7 @@ export function RegisterPage() {
           <UserPlus size={22} color="#0D9488" />
           <h1 style={{ margin: 0, fontSize: '1.35rem' }}>{t('auth.registerTitle')}</h1>
         </div>
+        <DatabaseStatusBanner compact />
         {error && (
           <div className="alert alert-error">
             <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />

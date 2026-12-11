@@ -1,0 +1,22 @@
+{
+  "include": [
+    "backend",
+    "ml",
+    "training",
+    "tests"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/.venv",
+    "**/__pycache__",
+    "frontend/dist",
+    "uploads"
+  ],
+  "extraPaths": [
+    "."
+  ],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Windows"
+}

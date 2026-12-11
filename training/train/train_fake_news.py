@@ -1,11 +1,11 @@
-"""Train and evaluate Fake News Detection model on LIAR + verified multilingual benchmark."""
+"""Train and evaluate Fake News Detection model on LIAR (train/valid/test) + verified multilingual benchmark."""
 
 import json
 from pathlib import Path
 import sys
+from typing import Any, Dict, Optional
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -15,7 +15,8 @@ from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import Pipeline
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from training.preprocess.prepare_datasets import download_liar_dataset, prepare_multilingual_seed_news
 
@@ -37,33 +38,41 @@ def load_liar_split(tsv_path: Path) -> pd.DataFrame:
     return df[["text", "label", "language"]]
 
 
-def train_and_evaluate() -> dict:
+def train_and_evaluate(output_dir: Optional[Path] = None) -> Dict[str, Any]:
     has_liar = download_liar_dataset()
     multi_csv = prepare_multilingual_seed_news()
     multi_df = pd.read_csv(multi_csv)
 
-    # Split multilingual benchmark cleanly with stratification by language+label to avoid leakage
-    multi_train, multi_test = train_test_split(
-        multi_df, test_size=0.35, random_state=42, stratify=multi_df["label"]
+    # 3-way split on multilingual seed (train / valid / test)
+    m_train_val, multi_test = train_test_split(
+        multi_df, test_size=0.30, random_state=42, stratify=multi_df["label"]
+    )
+    m_train, m_val = train_test_split(
+        m_train_val, test_size=0.25, random_state=42, stratify=m_train_val["label"]
     )
 
     liar_dir = PROJECT_ROOT / "datasets" / "fake_news" / "raw" / "liar"
     if has_liar and (liar_dir / "train.tsv").exists() and (liar_dir / "test.tsv").exists():
         train_liar = load_liar_split(liar_dir / "train.tsv")
-        valid_liar = load_liar_split(liar_dir / "valid.tsv") if (liar_dir / "valid.tsv").exists() else pd.DataFrame()
+        valid_liar = load_liar_split(liar_dir / "valid.tsv") if (liar_dir / "valid.tsv").exists() else pd.DataFrame(columns=["text", "label", "language"])
         test_liar = load_liar_split(liar_dir / "test.tsv")
-        train_df = pd.concat([train_liar, valid_liar, multi_train[["text", "label", "language"]]], ignore_index=True)
+
+        train_df = pd.concat([train_liar, m_train[["text", "label", "language"]]], ignore_index=True)
+        val_df = pd.concat([valid_liar, m_val[["text", "label", "language"]]], ignore_index=True)
         test_df = pd.concat([test_liar, multi_test[["text", "label", "language"]]], ignore_index=True)
-        dataset_source = "UCSB LIAR (train+valid/test) + Multilingual Verified Benchmark"
+        dataset_source = "UCSB LIAR (train/valid/test) + Multilingual Verified Benchmark"
     else:
-        train_df = multi_train[["text", "label", "language"]].reset_index(drop=True)
+        train_df = m_train[["text", "label", "language"]].reset_index(drop=True)
+        val_df = m_val[["text", "label", "language"]].reset_index(drop=True)
         test_df = multi_test[["text", "label", "language"]].reset_index(drop=True)
         dataset_source = "Multilingual Verified Benchmark only (LIAR download unavailable)"
 
+    # Deduplicate & prevent train/val/test text overlap
     train_df = train_df.drop_duplicates(subset=["text"]).reset_index(drop=True)
-    # Remove any test texts that overlap training texts to prevent data leakage
-    train_texts_set = set(train_df["text"])
-    test_df = test_df[~test_df["text"].isin(train_texts_set)].reset_index(drop=True)
+    train_texts = set(train_df["text"])
+    val_df = val_df[~val_df["text"].isin(train_texts)].drop_duplicates(subset=["text"]).reset_index(drop=True)
+    seen_texts = train_texts | set(val_df["text"])
+    test_df = test_df[~test_df["text"].isin(seen_texts)].drop_duplicates(subset=["text"]).reset_index(drop=True)
 
     candidates = {
         "tfidf_logreg": Pipeline([
@@ -74,45 +83,47 @@ def train_and_evaluate() -> dict:
             ("tfidf", TfidfVectorizer(ngram_range=(1, 2), max_features=30000, sublinear_tf=True)),
             ("clf", ComplementNB(alpha=0.5)),
         ]),
+        "char_ngram_logreg": Pipeline([
+            ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), max_features=35000, sublinear_tf=True)),
+            ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", C=1.5)),
+        ]),
     }
 
-    # Include character-level ngram model if Indic scripts are in training data
-    char_pipe = Pipeline([
-        ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), max_features=35000, sublinear_tf=True)),
-        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", C=1.5)),
-    ])
-    candidates["char_ngram_logreg"] = char_pipe
+    best_name = ""
+    best_pipe: Any = None
+    best_val_f1 = -1.0
 
-    best_name = None
-    best_pipe = None
-    best_f1 = -1.0
-    best_metrics = {}
-
+    # Select best architecture strictly on the validation set
     for name, pipe in candidates.items():
         pipe.fit(train_df["text"].tolist(), train_df["label"].tolist())
-        preds = pipe.predict(test_df["text"].tolist())
-        probs = pipe.predict_proba(test_df["text"].tolist())[:, 1]
-        f1 = float(f1_score(test_df["label"], preds, zero_division=0))
-        acc = float(accuracy_score(test_df["label"], preds))
-        prec = float(precision_score(test_df["label"], preds, zero_division=0))
-        rec = float(recall_score(test_df["label"], preds, zero_division=0))
-        auc = float(roc_auc_score(test_df["label"], probs)) if len(set(test_df["label"])) > 1 else None
-        cm = confusion_matrix(test_df["label"], preds).tolist()
-        if f1 > best_f1:
-            best_f1 = f1
+        val_preds = pipe.predict(val_df["text"].tolist())
+        val_f1 = float(f1_score(val_df["label"], val_preds, zero_division=0))
+        if val_f1 > best_val_f1:
+            best_val_f1 = val_f1
             best_name = name
             best_pipe = pipe
-            best_metrics = {
-                "model_architecture": name,
-                "accuracy": round(acc, 4),
-                "precision": round(prec, 4),
-                "recall": round(rec, 4),
-                "f1_score": round(f1, 4),
-                "roc_auc": round(auc, 4) if auc is not None else None,
-                "confusion_matrix": cm,
-            }
 
-    # Per-language evaluation on held-out test set
+    # Evaluate selected model once on untouched held-out test set
+    preds = best_pipe.predict(test_df["text"].tolist())
+    probs = best_pipe.predict_proba(test_df["text"].tolist())[:, 1]
+    acc = float(accuracy_score(test_df["label"], preds))
+    prec = float(precision_score(test_df["label"], preds, zero_division=0))
+    rec = float(recall_score(test_df["label"], preds, zero_division=0))
+    f1 = float(f1_score(test_df["label"], preds, zero_division=0))
+    auc = float(roc_auc_score(test_df["label"], probs)) if len(set(test_df["label"])) > 1 else None
+    cm = confusion_matrix(test_df["label"], preds).tolist()
+
+    best_metrics = {
+        "model_architecture": best_name,
+        "validation_f1": round(best_val_f1, 4),
+        "accuracy": round(acc, 4),
+        "precision": round(prec, 4),
+        "recall": round(rec, 4),
+        "f1_score": round(f1, 4),
+        "roc_auc": round(auc, 4) if auc is not None else None,
+        "confusion_matrix": cm,
+    }
+
     per_language = {}
     for lang, group in test_df.groupby("language"):
         if len(group) == 0:
@@ -124,7 +135,7 @@ def train_and_evaluate() -> dict:
             "f1_score": round(float(f1_score(group["label"], p, zero_division=0)), 4),
         }
 
-    out_dir = PROJECT_ROOT / "backend" / "models" / "artifacts"
+    out_dir = output_dir or (PROJECT_ROOT / "backend" / "models" / "artifacts")
     out_dir.mkdir(parents=True, exist_ok=True)
     artifact_path = out_dir / "fake_news_model.joblib"
     version = f"fakenews-{best_name}-1.0"
@@ -135,11 +146,12 @@ def train_and_evaluate() -> dict:
         "status": "trained_and_evaluated",
         "dataset_source": dataset_source,
         "train_samples": int(len(train_df)),
+        "validation_samples": int(len(val_df)),
         "test_samples": int(len(test_df)),
         "class_balance_train": {str(k): int(v) for k, v in train_df["label"].value_counts().to_dict().items()},
         "metrics": best_metrics,
         "per_language_evaluation": per_language,
-        "artifact_path": str(artifact_path.relative_to(PROJECT_ROOT)),
+        "artifact_path": artifact_path.relative_to(PROJECT_ROOT).as_posix() if artifact_path.is_relative_to(PROJECT_ROOT) else str(artifact_path),
     }
     print(json.dumps(report, indent=2))
     return report

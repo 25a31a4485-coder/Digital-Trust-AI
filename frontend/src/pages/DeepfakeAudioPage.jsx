@@ -4,11 +4,14 @@ import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'rec
 import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
 
 export function DeepfakeAudioPage() {
   const { t, language } = useLanguage();
   const [file, setFile] = useState(null);
   const [audioUrl, setAudioUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [stageInfo, setStageInfo] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -17,6 +20,7 @@ export function DeepfakeAudioPage() {
     const selected = e.target.files?.[0] || null;
     setFile(selected);
     setResult(null);
+    setStageInfo(null);
     setError('');
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(selected ? URL.createObjectURL(selected) : '');
@@ -24,22 +28,30 @@ export function DeepfakeAudioPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (!file) {
       setError(t('common.requiredField'));
       return;
     }
     setLoading(true);
+    setUploadProgress(0);
+    setStageInfo({ stage: 'Uploading audio', progress: 0 });
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('output_language', language);
-      const res = await api.analyzeAudio(fd);
+      const res = await api.runBackgroundJob(api.submitAudioJob, fd, {
+        onUploadProgress: setUploadProgress,
+        onStageChange: setStageInfo,
+      });
       setResult(res);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
+      setStageInfo(null);
     }
   };
 
@@ -62,6 +74,8 @@ export function DeepfakeAudioPage() {
         </div>
       </div>
 
+      <ModuleGuideCard guideKey="deepfakeAudio" />
+
       <div className="card">
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -79,6 +93,16 @@ export function DeepfakeAudioPage() {
             <div className="alert alert-error">
               <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
               <span>{error}</span>
+            </div>
+          )}
+
+          {loading && stageInfo && (
+            <div className="alert alert-info">
+              <span>
+                {typeof uploadProgress === 'number' && uploadProgress < 100
+                  ? `Uploading (${uploadProgress}%)`
+                  : `${stageInfo.stage || t('common.analyzing')} (${stageInfo.progress ?? 0}%)`}
+              </span>
             </div>
           )}
 

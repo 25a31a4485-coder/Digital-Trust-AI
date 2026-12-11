@@ -1,9 +1,13 @@
 """AI detection module routes: Fake News, Audio, Links, Media, QR, Fact-Check, StudentShield, Assistant."""
 
 import json
-from typing import Optional
+from pathlib import Path
+import re
+from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 
 from backend.config import get_settings
 from backend.database import DatabaseUnavailableError, db
@@ -24,13 +28,16 @@ from backend.schemas.common import (
     StudentShieldRequest,
     SupportedLang,
 )
+from backend.services.job_manager import get_job_status, submit_background_job
 from backend.services.scan_persistence import create_scan_record, save_scan_result_and_xai, write_audit_log
 from backend.utils.security import (
     ALLOWED_AUDIO_EXTS,
     ALLOWED_DOC_EXTS,
     ALLOWED_IMAGE_EXTS,
+    ALLOWED_PHOTO_EXTS,
     ALLOWED_VIDEO_EXTS,
     SecurityValidationError,
+    build_attachment_url,
     save_validated_upload,
 )
 
@@ -117,28 +124,24 @@ async def api_analyze_news_file(
     return res
 
 
-@router.post("/audio/analyze")
-async def api_analyze_audio(
-    request: Request,
-    file: UploadFile = File(...),
-    output_language: SupportedLang = Form("en"),
-    user: Optional[dict] = Depends(get_optional_user),
-):
-    settings = get_settings()
-    try:
-        dest, sha256_hex, _ = await save_validated_upload(file, "audio", ALLOWED_AUDIO_EXTS, max_size_mb=settings.MAX_AUDIO_SIZE_MB)
-        res = analyze_audio_file(dest, output_language=output_language)
-    except SecurityValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
+def _run_and_persist_audio(
+    dest: Path,
+    filename: str,
+    sha256_hex: str,
+    output_language: str,
+    user_id: Optional[int],
+    ip: str,
+    progress_cb: Optional[Callable[[str, int], None]] = None,
+) -> Dict[str, Any]:
+    res = analyze_audio_file(dest, output_language=output_language, progress_cb=progress_cb)
+    if progress_cb:
+        progress_cb("Saving analysis report", 92)
     scan_id = None
     try:
         scan_id = create_scan_record(
-            user_id=user["id"] if user else None,
+            user_id=user_id,
             module_type="deepfake_audio",
-            input_summary=f"Audio upload: {file.filename}",
+            input_summary=f"Audio upload: {filename}",
             input_language="audio",
             output_language=output_language,
             file_path=str(dest),
@@ -166,11 +169,57 @@ async def api_analyze_audio(
             ),
         )
         save_scan_result_and_xai(scan_id, res["risk_assessment"], res["model_version"], res["explanations"])
-        write_audit_log(user["id"] if user else None, "scan_audio", "scan", str(scan_id), client_ip(request))
+        write_audit_log(user_id, "scan_audio", "scan", str(scan_id), ip)
     except DatabaseUnavailableError:
         pass
     res["scan_id"] = scan_id
     return res
+
+
+@router.post("/audio/analyze")
+async def api_analyze_audio(
+    request: Request,
+    file: UploadFile = File(...),
+    output_language: SupportedLang = Form("en"),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    settings = get_settings()
+    try:
+        dest, sha256_hex, _ = await save_validated_upload(file, "audio", ALLOWED_AUDIO_EXTS, max_size_mb=settings.MAX_AUDIO_SIZE_MB)
+        return await run_in_threadpool(
+            _run_and_persist_audio,
+            dest,
+            file.filename or dest.name,
+            sha256_hex,
+            output_language,
+            user["id"] if user else None,
+            client_ip(request),
+        )
+    except SecurityValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/jobs/audio", status_code=202)
+async def api_submit_audio_job(
+    request: Request,
+    file: UploadFile = File(...),
+    output_language: SupportedLang = Form("en"),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    settings = get_settings()
+    try:
+        dest, sha256_hex, _ = await save_validated_upload(file, "audio", ALLOWED_AUDIO_EXTS, max_size_mb=settings.MAX_AUDIO_SIZE_MB)
+    except SecurityValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    uid = user["id"] if user else None
+    ip = client_ip(request)
+    fname = file.filename or dest.name
+    return submit_background_job(
+        "deepfake_audio",
+        lambda cb: _run_and_persist_audio(dest, fname, sha256_hex, output_language, uid, ip, progress_cb=cb),
+    )
 
 
 @router.post("/links/analyze")
@@ -226,38 +275,31 @@ def api_analyze_link(
     return res
 
 
-@router.post("/media/analyze")
-async def api_analyze_media(
-    request: Request,
-    file: UploadFile = File(...),
-    media_kind: Optional[str] = Form(None),
-    output_language: SupportedLang = Form("en"),
-    user: Optional[dict] = Depends(get_optional_user),
-):
-    settings = get_settings()
-    filename = (file.filename or "").lower()
-    is_video = media_kind == "video" or any(filename.endswith(ext) for ext in ALLOWED_VIDEO_EXTS)
+def _run_and_persist_media(
+    dest: Path,
+    filename: str,
+    sha256_hex: str,
+    is_video: bool,
+    output_language: str,
+    user_id: Optional[int],
+    ip: str,
+    progress_cb: Optional[Callable[[str, int], None]] = None,
+) -> Dict[str, Any]:
+    if is_video:
+        res = analyze_video_file(dest, output_language=output_language, progress_cb=progress_cb)
+        module_type = "deepfake_video"
+    else:
+        res = analyze_image_file(dest, output_language=output_language, progress_cb=progress_cb)
+        module_type = "deepfake_image"
 
-    try:
-        if is_video:
-            dest, sha256_hex, _ = await save_validated_upload(file, "videos", ALLOWED_VIDEO_EXTS, max_size_mb=settings.MAX_VIDEO_SIZE_MB)
-            res = analyze_video_file(dest, output_language=output_language)
-            module_type = "deepfake_video"
-        else:
-            dest, sha256_hex, _ = await save_validated_upload(file, "images", ALLOWED_IMAGE_EXTS, max_size_mb=settings.MAX_IMAGE_SIZE_MB)
-            res = analyze_image_file(dest, output_language=output_language)
-            module_type = "deepfake_image"
-    except SecurityValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
+    if progress_cb:
+        progress_cb("Saving analysis report", 94)
     scan_id = None
     try:
         scan_id = create_scan_record(
-            user_id=user["id"] if user else None,
+            user_id=user_id,
             module_type=module_type,
-            input_summary=f"{res['media_type'].title()} upload: {file.filename}",
+            input_summary=f"{res['media_type'].title()} upload: {filename}",
             input_language="media",
             output_language=output_language,
             file_path=str(dest),
@@ -284,11 +326,80 @@ async def api_analyze_media(
             ),
         )
         save_scan_result_and_xai(scan_id, res["risk_assessment"], res["model_version"], res["explanations"])
-        write_audit_log(user["id"] if user else None, f"scan_{module_type}", "scan", str(scan_id), client_ip(request))
+        write_audit_log(user_id, f"scan_{module_type}", "scan", str(scan_id), ip)
     except DatabaseUnavailableError:
         pass
     res["scan_id"] = scan_id
     return res
+
+
+@router.post("/media/analyze")
+async def api_analyze_media(
+    request: Request,
+    file: UploadFile = File(...),
+    media_kind: Optional[str] = Form(None),
+    output_language: SupportedLang = Form("en"),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    settings = get_settings()
+    filename = (file.filename or "").lower()
+    is_video = media_kind == "video" or any(filename.endswith(ext) for ext in ALLOWED_VIDEO_EXTS)
+
+    try:
+        if is_video:
+            dest, sha256_hex, _ = await save_validated_upload(file, "videos", ALLOWED_VIDEO_EXTS, max_size_mb=settings.MAX_VIDEO_SIZE_MB)
+        else:
+            dest, sha256_hex, _ = await save_validated_upload(file, "images", ALLOWED_IMAGE_EXTS, max_size_mb=settings.MAX_IMAGE_SIZE_MB)
+        return await run_in_threadpool(
+            _run_and_persist_media,
+            dest,
+            file.filename or dest.name,
+            sha256_hex,
+            is_video,
+            output_language,
+            user["id"] if user else None,
+            client_ip(request),
+        )
+    except SecurityValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/jobs/media", status_code=202)
+async def api_submit_media_job(
+    request: Request,
+    file: UploadFile = File(...),
+    media_kind: Optional[str] = Form(None),
+    output_language: SupportedLang = Form("en"),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    settings = get_settings()
+    filename = (file.filename or "").lower()
+    is_video = media_kind == "video" or any(filename.endswith(ext) for ext in ALLOWED_VIDEO_EXTS)
+    try:
+        if is_video:
+            dest, sha256_hex, _ = await save_validated_upload(file, "videos", ALLOWED_VIDEO_EXTS, max_size_mb=settings.MAX_VIDEO_SIZE_MB)
+        else:
+            dest, sha256_hex, _ = await save_validated_upload(file, "images", ALLOWED_IMAGE_EXTS, max_size_mb=settings.MAX_IMAGE_SIZE_MB)
+    except SecurityValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    uid = user["id"] if user else None
+    ip = client_ip(request)
+    fname = file.filename or dest.name
+    return submit_background_job(
+        "deepfake_video" if is_video else "deepfake_image",
+        lambda cb: _run_and_persist_media(dest, fname, sha256_hex, is_video, output_language, uid, ip, progress_cb=cb),
+    )
+
+
+@router.get("/jobs/{job_id}")
+def api_get_job_status(job_id: str):
+    status_obj = get_job_status(job_id)
+    if not status_obj:
+        raise HTTPException(status_code=404, detail="Job not found or expired.")
+    return status_obj
 
 
 @router.post("/qr/analyze")
@@ -301,7 +412,7 @@ async def api_analyze_qr(
     settings = get_settings()
     try:
         dest, sha256_hex, _ = await save_validated_upload(file, "qr", ALLOWED_IMAGE_EXTS, max_size_mb=settings.MAX_IMAGE_SIZE_MB)
-        res = analyze_qr_image(dest, output_language=output_language)
+        res = await run_in_threadpool(analyze_qr_image, dest, output_language)
     except SecurityValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -377,25 +488,55 @@ def api_factcheck(
     return res
 
 
-@router.post("/studentshield/analyze")
-def api_studentshield(
-    payload: StudentShieldRequest,
-    request: Request,
-    user: Optional[dict] = Depends(get_optional_user),
-):
-    res = analyze_student_offer(
-        text=payload.text,
-        output_language=payload.output_language,
-        override_input_language=payload.override_input_language,
+_SAFE_ATTACHMENT_SUBDIRS = {"studentshield", "assistant", "evidence", "media", "qr"}
+_SAFE_ATTACHMENT_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(jpg|jpeg|png|webp|bmp)$")
+
+
+@router.get("/attachments/{subdir}/{filename}")
+def api_get_attachment(subdir: str, filename: str):
+    """Serve persisted user-uploaded image attachments safely without path traversal."""
+    if subdir not in _SAFE_ATTACHMENT_SUBDIRS or not _SAFE_ATTACHMENT_NAME_RE.match(filename):
+        raise HTTPException(status_code=404, detail="Attachment not found.")
+    target = (get_settings().upload_path / subdir / filename).resolve()
+    base = (get_settings().upload_path / subdir).resolve()
+    if base not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="Attachment not found.")
+    ext = target.suffix.lower()
+    media_types = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
+    }
+    return FileResponse(
+        path=str(target),
+        media_type=media_types.get(ext, "application/octet-stream"),
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=86400",
+        },
     )
-    scan_id = None
+
+
+def _persist_studentshield_scan(
+    user_id: Optional[int],
+    offer_text: str,
+    output_language: str,
+    res: Dict[str, Any],
+    ip: str,
+    file_path: Optional[str] = None,
+    file_hash_sha256: Optional[str] = None,
+) -> Optional[int]:
     try:
         scan_id = create_scan_record(
-            user_id=user["id"] if user else None,
+            user_id=user_id,
             module_type="student_shield",
-            input_summary=payload.text[:240],
+            input_summary=offer_text[:240],
             input_language=res["detected_language"]["language"],
-            output_language=payload.output_language,
+            output_language=output_language,
+            file_path=file_path,
+            file_hash_sha256=file_hash_sha256,
         )
         db.execute(
             """
@@ -407,7 +548,7 @@ def api_studentshield(
             """,
             (
                 scan_id,
-                payload.text,
+                offer_text,
                 res["category_prediction"],
                 res["claimed_organization"],
                 1 if res["payment_request_detected"] else 0,
@@ -424,12 +565,204 @@ def api_studentshield(
             model_version=res["model_version"],
             explanations=res["explanations"],
             evidence_items=res["evidence"],
-            extracted_claim=payload.text[:400],
+            extracted_claim=offer_text[:400],
         )
-        write_audit_log(user["id"] if user else None, "scan_studentshield", "scan", str(scan_id), client_ip(request))
+        write_audit_log(user_id, "scan_studentshield", "scan", str(scan_id), ip)
+        return scan_id
     except DatabaseUnavailableError:
-        pass
+        return None
+
+
+@router.post("/studentshield/analyze")
+def api_studentshield(
+    payload: StudentShieldRequest,
+    request: Request,
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    res = analyze_student_offer(
+        text=payload.text,
+        output_language=payload.output_language,
+        override_input_language=payload.override_input_language,
+    )
+    scan_id = _persist_studentshield_scan(
+        user_id=user["id"] if user else None,
+        offer_text=payload.text,
+        output_language=payload.output_language,
+        res=res,
+        ip=client_ip(request),
+    )
     res["scan_id"] = scan_id
+    return res
+
+
+@router.post("/studentshield/analyze-with-photo")
+async def api_studentshield_with_photo(
+    request: Request,
+    text: str = Form(""),
+    output_language: SupportedLang = Form("en"),
+    override_input_language: Optional[SupportedLang] = Form(None),
+    photo: Optional[UploadFile] = File(None),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    cleaned_text = (text or "").strip()
+    has_photo = bool(photo and photo.filename)
+    if not has_photo and len(cleaned_text) < 10:
+        raise HTTPException(
+            status_code=422,
+            detail="Please enter at least 10 characters of text or attach a photo (JPG, JPEG, PNG, WEBP).",
+        )
+
+    attachment: Optional[Dict[str, Any]] = None
+    dest: Optional[Path] = None
+    sha256_hex: Optional[str] = None
+    img_res: Optional[Dict[str, Any]] = None
+    qr_res: Optional[Dict[str, Any]] = None
+
+    if has_photo and photo is not None:
+        try:
+            dest, sha256_hex, size_bytes = await save_validated_upload(
+                photo,
+                "studentshield",
+                ALLOWED_PHOTO_EXTS,
+                max_size_mb=get_settings().MAX_IMAGE_SIZE_MB,
+                verify_image=True,
+            )
+            img_res = await run_in_threadpool(analyze_image_file, dest, output_language)
+            qr_res = await run_in_threadpool(analyze_qr_image, dest, output_language)
+            attachment = {
+                "url": build_attachment_url("studentshield", dest.name),
+                "filename": Path(photo.filename or dest.name).name[:120],
+                "content_type": photo.content_type or "image/jpeg",
+                "size_bytes": size_bytes,
+                "sha256": sha256_hex,
+                "width": img_res["width"],
+                "height": img_res["height"],
+            }
+        except SecurityValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    qr_payload = (qr_res or {}).get("decoded_payload") or ""
+    qr_url = (qr_res or {}).get("extracted_url") or ""
+    combined_parts = [p for p in [cleaned_text, qr_payload] if p]
+    combined_text = "\n".join(combined_parts).strip()
+
+    if len(combined_text) >= 10:
+        res = await run_in_threadpool(
+            analyze_student_offer,
+            combined_text,
+            output_language,
+            override_input_language,
+        )
+    else:
+        from backend.modules.risk_engine.engine import assess_unified_risk
+
+        indicators = [
+            f"Attached photo inspected ({img_res['width']}x{img_res['height']} px, {img_res['faces_detected']} face(s) detected).",
+        ]
+        if qr_res and qr_res.get("decoded"):
+            indicators.append(f"QR payload decoded from photo ({qr_res.get('payload_type')}): {qr_payload[:160]}")
+        else:
+            indicators.append("No QR payment or URL code detected inside the attached photo.")
+        indicators.append(
+            "Image-only submission: verify the sender domain (.gov.in, .ac.in, or official company career site) and avoid paying registration fees."
+        )
+
+        # Escalate if QR scan detected UPI payment or high/critical link risk
+        qr_risk_level = (qr_res or {}).get("risk_assessment").risk_level if qr_res else "Inconclusive"
+        if qr_res and qr_res.get("payload_type") == "upi_payment":
+            cat_pred = "Academic phishing"
+            payment_flag = True
+            risk_assessment = qr_res["risk_assessment"]
+        elif qr_risk_level in {"High Risk", "Critical Risk"}:
+            cat_pred = "Academic phishing"
+            payment_flag = False
+            risk_assessment = qr_res["risk_assessment"]
+        else:
+            cat_pred = "Unverified recruitment claim"
+            payment_flag = False
+            risk_assessment = assess_unified_risk(
+                module_type="student_shield",
+                prediction_label=cat_pred,
+                calibrated_probability=None,
+                output_language=output_language,
+                key_signals=indicators,
+                recommendation_keys=["rec_never_pay", "rec_verify_official", "rec_no_otp", "rec_report_cyber"],
+                module_signals={
+                    "image_only": True,
+                    "width": img_res["width"],
+                    "height": img_res["height"],
+                    "qr_decoded": bool(qr_res and qr_res.get("decoded")),
+                },
+                model_trained=False,
+            )
+
+        res = {
+            "detected_language": {"language": output_language, "method": "image_attachment_submission", "is_supported": True},
+            "category_prediction": cat_pred,
+            "claimed_organization": None,
+            "official_domains_for_org": [],
+            "payment_request_detected": payment_flag,
+            "payment_amount_text": None,
+            "official_fee_context": False,
+            "official_domain_verified": None,
+            "embedded_urls": [{"url": qr_url, "risk_level": qr_risk_level}] if qr_url else [],
+            "suspicious_indicators": indicators,
+            "model_confidence": None,
+            "evidence": [],
+            "model_version": "studentshield-photo-1.0",
+            "risk_assessment": risk_assessment,
+            "explanations": list((qr_res or {}).get("explanations", [])) + list((img_res or {}).get("explanations", [])),
+        }
+
+    # Add photo inspection context when both text and photo were provided
+    if attachment and len(combined_text) >= 10:
+        res["suspicious_indicators"] = list(res.get("suspicious_indicators", []))
+        res["suspicious_indicators"].append(
+            f"Attached photo inspected ({img_res['width']}x{img_res['height']} px, {img_res['faces_detected']} face(s) detected)."
+        )
+        if qr_res and qr_res.get("decoded"):
+            res["suspicious_indicators"].append(
+                f"QR code inside attached photo decoded ({qr_res.get('payload_type')}): {qr_payload[:160]}"
+            )
+            if qr_res.get("payload_type") == "upi_payment":
+                res["payment_request_detected"] = True
+        if img_res and img_res.get("explanations"):
+            res["explanations"] = list(res.get("explanations", [])) + list(img_res["explanations"])
+
+    summary_text = cleaned_text or f"[Photo attachment: {attachment['filename'] if attachment else 'image'}]"
+    scan_id = _persist_studentshield_scan(
+        user_id=user["id"] if user else None,
+        offer_text=summary_text,
+        output_language=output_language,
+        res=res,
+        ip=client_ip(request),
+        file_path=str(dest) if dest else None,
+        file_hash_sha256=sha256_hex,
+    )
+    res["scan_id"] = scan_id
+    res["submitted_text"] = cleaned_text
+    res["attachment"] = attachment
+    res["image_forensics"] = (
+        {
+            "width": img_res["width"],
+            "height": img_res["height"],
+            "faces_detected": img_res["faces_detected"],
+            "forensic_metrics": img_res["forensic_metrics"],
+        }
+        if img_res
+        else None
+    )
+    res["qr_inspection"] = (
+        {
+            "decoded": qr_res["decoded"],
+            "payload_type": qr_res["payload_type"],
+            "decoded_payload": qr_res["decoded_payload"],
+        }
+        if qr_res
+        else None
+    )
     return res
 
 
@@ -446,6 +779,69 @@ def api_assistant_chat(
     )
 
 
+@router.post("/assistant/chat-with-photo")
+async def api_assistant_chat_with_photo(
+    message: str = Form(""),
+    session_key: Optional[str] = Form(None),
+    output_language: SupportedLang = Form("en"),
+    photo: Optional[UploadFile] = File(None),
+    user: Optional[dict] = Depends(get_optional_user),
+):
+    clean_msg = (message or "").strip()
+    has_photo = bool(photo and photo.filename)
+    if not clean_msg and not has_photo:
+        raise HTTPException(status_code=422, detail="Please enter a message or attach a photo.")
+
+    attachment: Optional[Dict[str, Any]] = None
+    photo_note: Optional[str] = None
+    if has_photo and photo is not None:
+        try:
+            dest, sha256_hex, size_bytes = await save_validated_upload(
+                photo,
+                "assistant",
+                ALLOWED_PHOTO_EXTS,
+                max_size_mb=get_settings().MAX_IMAGE_SIZE_MB,
+                verify_image=True,
+            )
+            img_res = await run_in_threadpool(analyze_image_file, dest, output_language)
+            qr_res = await run_in_threadpool(analyze_qr_image, dest, output_language)
+            attachment = {
+                "url": build_attachment_url("assistant", dest.name),
+                "filename": Path(photo.filename or dest.name).name[:120],
+                "content_type": photo.content_type or "image/jpeg",
+                "size_bytes": size_bytes,
+                "sha256": sha256_hex,
+                "width": img_res["width"],
+                "height": img_res["height"],
+            }
+            if qr_res.get("decoded") and qr_res.get("decoded_payload"):
+                photo_note = (
+                    f"Photo inspection ({img_res['width']}x{img_res['height']} px): "
+                    f"QR payload detected ({qr_res.get('payload_type')}): {qr_res['decoded_payload'][:200]}. "
+                    f"Risk assessment: {qr_res['risk_assessment'].risk_level}."
+                )
+            else:
+                photo_note = (
+                    f"Photo attached and inspected ({img_res['width']}x{img_res['height']} px, "
+                    f"{img_res['faces_detected']} face(s) detected, no embedded QR code found). "
+                    "Always verify sender email/URLs against official organization portals and never pay registration fees or share OTPs."
+                )
+        except SecurityValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return await run_in_threadpool(
+        chat_with_assistant,
+        clean_msg,
+        output_language,
+        session_key,
+        user["id"] if user else None,
+        attachment,
+        photo_note,
+    )
+
+
 @router.get("/assistant/history/{session_key}")
 def api_assistant_history(session_key: str):
     try:
@@ -453,6 +849,20 @@ def api_assistant_history(session_key: str):
             "SELECT id, role, language, message_text, sources_json, created_at FROM chat_history WHERE session_key = %s ORDER BY id ASC",
             (session_key,),
         )
+        for row in rows:
+            raw_sources = row.get("sources_json")
+            if isinstance(raw_sources, str):
+                try:
+                    raw_sources = json.loads(raw_sources)
+                except Exception:
+                    raw_sources = []
+            if isinstance(raw_sources, dict):
+                row["attachment"] = raw_sources.get("attachment")
+                row["sources"] = raw_sources.get("sources", [])
+                row["sources_json"] = row["sources"]
+            else:
+                row["attachment"] = None
+                row["sources"] = raw_sources or []
         return {"session_key": session_key, "messages": rows}
     except DatabaseUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

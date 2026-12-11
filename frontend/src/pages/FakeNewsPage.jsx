@@ -4,6 +4,8 @@ import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
 
 export function FakeNewsPage() {
   const { t, language, languages } = useLanguage();
@@ -64,6 +66,15 @@ export function FakeNewsPage() {
           <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{t('fakeNews.subtitle')}</p>
         </div>
       </div>
+
+      <ModuleGuideCard
+        guideKey="fakeNews"
+        onTryExample={() => {
+          setFile(null);
+          setError('');
+          setText(MODULE_GUIDES.fakeNews.example.value);
+        }}
+      />
 
       <div className="card">
         <form onSubmit={handleAnalyze}>

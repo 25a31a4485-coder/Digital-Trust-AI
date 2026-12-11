@@ -2,6 +2,7 @@
 
 import logging
 import re
+import threading
 from typing import Any, Dict, List, Optional
 
 import joblib
@@ -12,21 +13,26 @@ from backend.modules.explainable_ai.service import explain_linear_text_model, ex
 from backend.modules.fact_checking.service import verify_claim
 from backend.modules.multilingual.service import detect_language
 from backend.modules.risk_engine.engine import assess_unified_risk
+from ml.inference.loader import resolve_model_path
 
 logger = logging.getLogger("digital_trust.fake_news")
 
+_NEWS_LOCK = threading.Lock()
 _NEWS_MODEL_CACHE: Optional[Dict[str, Any]] = None
+_NEWS_MODEL_CHECKED = False
 
 
-def load_news_model() -> Optional[Dict[str, Any]]:
-    global _NEWS_MODEL_CACHE
-    if _NEWS_MODEL_CACHE is not None:
+def load_news_model(force_reload: bool = False) -> Optional[Dict[str, Any]]:
+    global _NEWS_MODEL_CACHE, _NEWS_MODEL_CHECKED
+    if not force_reload and _NEWS_MODEL_CHECKED:
         return _NEWS_MODEL_CACHE
-    path = get_settings().models_path / "fake_news_model.joblib"
-    if path.exists():
-        _NEWS_MODEL_CACHE = joblib.load(path)
-        return _NEWS_MODEL_CACHE
-    return None
+    with _NEWS_LOCK:
+        if not force_reload and _NEWS_MODEL_CHECKED:
+            return _NEWS_MODEL_CACHE
+        path = resolve_model_path("fake_news_model.joblib")
+        _NEWS_MODEL_CACHE = joblib.load(path) if path else None
+        _NEWS_MODEL_CHECKED = True
+    return _NEWS_MODEL_CACHE
 
 
 def _preprocess_text(text: str) -> str:
@@ -92,8 +98,8 @@ def analyze_news(
             explain_signal_metrics(
                 method="FeatureImportance",
                 metrics=[],
-                summary="Trained Fake News NLP model artifact not loaded.",
-                limitations="Run training/train/train_fake_news.py to train and evaluate the multilingual TF-IDF + LogisticRegression classifier.",
+                summary="Model not trained or unavailable. Please complete model training.",
+                limitations="Run python -m ml.training.pipeline --target fake_news to train and evaluate the multilingual classifier.",
             ),
         )
 

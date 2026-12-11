@@ -2,7 +2,8 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from backend.config import get_settings
 from backend.database import DatabaseUnavailableError, db
@@ -10,7 +11,7 @@ from backend.middleware.auth import client_ip, get_current_user, require_admin
 from backend.modules.community_reports.service import list_public_reports, submit_community_report
 from backend.schemas.common import AdminReportUpdateRequest, CommunityReportRequest, SupportedLang
 from backend.services.scan_persistence import write_audit_log
-from backend.utils.security import ALLOWED_IMAGE_EXTS, SecurityValidationError, save_validated_upload
+from backend.utils.security import ALLOWED_PHOTO_EXTS, SecurityValidationError, save_validated_upload
 
 router = APIRouter(prefix="/api", tags=["Community & Admin"])
 
@@ -50,7 +51,13 @@ async def api_submit_report_multipart(
     evidence_path = None
     if evidence_file and evidence_file.filename:
         try:
-            dest, _, _ = await save_validated_upload(evidence_file, "evidence", ALLOWED_IMAGE_EXTS, max_size_mb=get_settings().MAX_IMAGE_SIZE_MB)
+            dest, _, _ = await save_validated_upload(
+                evidence_file,
+                "evidence",
+                ALLOWED_PHOTO_EXTS,
+                max_size_mb=get_settings().MAX_IMAGE_SIZE_MB,
+                verify_image=True,
+            )
             evidence_path = str(dest)
         except SecurityValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -154,3 +161,50 @@ def api_admin_update_report(
         return {"report_id": report_id, "status": payload.status}
     except DatabaseUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/admin/models/retrain")
+async def api_admin_retrain_models(
+    request: Request,
+    target: str = Query(
+        default="all",
+        pattern="^(all|fake_news|scam_links|studentshield|deepfake_audio|deepfake_media)$",
+    ),
+    admin_user: dict = Depends(require_admin),
+):
+    """Administrator-only endpoint to run dataset-backed model training and sync MySQL metrics."""
+    from backend.modules.deepfake_audio.service import load_audio_model
+    from backend.modules.deepfake_media.service import load_media_model
+    from backend.modules.fake_news.service import load_news_model
+    from backend.modules.scam_links.service import load_url_model
+    from backend.modules.studentshield.service import load_student_model
+    from ml.training.pipeline import run_training_pipeline
+
+    try:
+        summary = await run_in_threadpool(run_training_pipeline, target, True)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # Refresh in-memory model caches immediately
+    load_news_model(force_reload=True)
+    load_url_model(force_reload=True)
+    load_student_model(force_reload=True)
+    load_audio_model(force_reload=True)
+    load_media_model(force_reload=True)
+
+    write_audit_log(
+        admin_user["id"],
+        "admin_models_retrained",
+        "model_training",
+        target,
+        client_ip(request),
+        {"target": target, "mysql_synced": summary.get("mysql_synced")},
+    )
+    sanitized = {k: {ik: iv for ik, iv in v.items() if ik != "artifact_path"} for k, v in summary.get("models", {}).items()}
+    return {
+        "retrained_target": target,
+        "generated_at": summary.get("generated_at"),
+        "mysql_synced": summary.get("mysql_synced"),
+        "hardware": summary.get("hardware"),
+        "models": sanitized,
+    }

@@ -4,6 +4,8 @@ import { api } from '../services/api';
 import { useAuth } from '../hooks/AuthContext';
 import { useLanguage } from '../hooks/LanguageContext';
 import { riskBadgeClass } from '../components/RiskResultPanel';
+import { DatabaseStatusBanner } from '../components/DatabaseStatusBanner';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
 
 export function HistoryPage() {
   const { t } = useLanguage();
@@ -50,6 +52,10 @@ export function HistoryPage() {
           <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{t('pages.historyTitle')}</h1>
         </div>
       </div>
+
+      <DatabaseStatusBanner />
+
+      <ModuleGuideCard guideKey="history" />
 
       {!user && <div className="alert alert-warning">{t('common.authRequired')}</div>}
       {error && (

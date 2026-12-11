@@ -2,11 +2,14 @@ import React, { useRef, useState } from 'react';
 import { QrCode, Camera, StopCircle, Upload, AlertCircle, ShieldAlert } from 'lucide-react';
 import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
+import { PhotoAttachmentControl } from '../components/PhotoAttachmentControl';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
 
 export function QrScannerPage() {
   const { t, language } = useLanguage();
   const [file, setFile] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -45,18 +48,20 @@ export function QrScannerPage() {
 
   const analyzeBlobOrFile = async (blobOrFile, filename = 'qr.png') => {
     setLoading(true);
+    setUploadProgress(0);
     setError('');
     setResult(null);
     try {
       const fd = new FormData();
       fd.append('file', blobOrFile, filename);
       fd.append('output_language', language);
-      const res = await api.analyzeQr(fd);
+      const res = await api.analyzeQr(fd, setUploadProgress);
       setResult(res);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -70,6 +75,20 @@ export function QrScannerPage() {
     canvas.toBlob((blob) => {
       if (blob) analyzeBlobOrFile(blob, 'camera_qr.png');
     }, 'image/png');
+  };
+
+  const handleTryExample = async () => {
+    setError('');
+    setResult(null);
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}samples/demo-safe-qr.png`);
+      if (!response.ok) throw new Error('Unable to load demonstration QR image.');
+      const blob = await response.blob();
+      const demoFile = new File([blob], 'demo-safe-qr.png', { type: 'image/png' });
+      setFile(demoFile);
+    } catch (err) {
+      setError(err.message || 'Unable to load demonstration QR sample.');
+    }
   };
 
   const handleUploadSubmit = (e) => {
@@ -98,11 +117,27 @@ export function QrScannerPage() {
         </div>
       </div>
 
+      <ModuleGuideCard guideKey="qrScanner" onTryExample={handleTryExample} />
+
       <div className="card">
         <form onSubmit={handleUploadSubmit}>
           <div className="form-group">
             <label className="form-label">{t('qr.selectFile')}</label>
-            <input type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" className="form-control" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <PhotoAttachmentControl
+              file={file}
+              onFileChange={(selected) => {
+                setFile(selected);
+                setResult(null);
+                setError('');
+              }}
+              disabled={loading}
+              uploadProgress={uploadProgress}
+              accept=".jpg,.jpeg,.png,.webp,.bmp,image/jpeg,image/png,image/webp,image/bmp"
+              allowedExts={['jpg', 'jpeg', 'png', 'webp', 'bmp']}
+              allowedMime={['image/jpeg', 'image/png', 'image/webp', 'image/bmp']}
+              hintText="JPG, JPEG, PNG, WEBP, BMP"
+              onError={setError}
+            />
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>

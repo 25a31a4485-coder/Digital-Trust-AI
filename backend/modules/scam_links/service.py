@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import ipaddress
 import math
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -17,6 +18,7 @@ from backend.modules.explainable_ai.service import explain_signal_metrics, expla
 from backend.modules.risk_engine.engine import assess_unified_risk
 from backend.schemas.common import ExplanationBlock, UnifiedRiskAssessment
 from backend.utils.security import validate_external_url
+from ml.inference.loader import resolve_model_path
 
 URL_FEATURE_NAMES = [
     "url_length",
@@ -81,7 +83,9 @@ PROTECTED_BRANDS: Dict[str, List[str]] = {
     "NPCI / UPI": ["npci.org.in"],
 }
 
+_URL_LOCK = threading.Lock()
 _URL_MODEL_CACHE: Optional[Dict[str, Any]] = None
+_URL_MODEL_CHECKED = False
 
 
 def _shannon_entropy(value: str) -> float:
@@ -153,15 +157,17 @@ def extract_url_features(normalized_url: str, hostname: str) -> Tuple[np.ndarray
     return vector, meta
 
 
-def load_url_model() -> Optional[Dict[str, Any]]:
-    global _URL_MODEL_CACHE
-    if _URL_MODEL_CACHE is not None:
+def load_url_model(force_reload: bool = False) -> Optional[Dict[str, Any]]:
+    global _URL_MODEL_CACHE, _URL_MODEL_CHECKED
+    if not force_reload and _URL_MODEL_CHECKED:
         return _URL_MODEL_CACHE
-    model_path = get_settings().models_path / "url_phishing_model.joblib"
-    if model_path.exists():
-        _URL_MODEL_CACHE = joblib.load(model_path)
-        return _URL_MODEL_CACHE
-    return None
+    with _URL_LOCK:
+        if not force_reload and _URL_MODEL_CHECKED:
+            return _URL_MODEL_CACHE
+        model_path = resolve_model_path("url_phishing_model.joblib")
+        _URL_MODEL_CACHE = joblib.load(model_path) if model_path else None
+        _URL_MODEL_CHECKED = True
+    return _URL_MODEL_CACHE
 
 
 def _check_local_threat_db(normalized_url: str, hostname: str) -> List[Dict[str, Any]]:

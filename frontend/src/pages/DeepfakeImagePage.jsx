@@ -2,44 +2,66 @@ import React, { useState } from 'react';
 import { Image as ImageIcon, Upload, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
+import { PhotoAttachmentControl } from '../components/PhotoAttachmentControl';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
 
 export function DeepfakeImagePage() {
   const { t, language } = useLanguage();
   const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [stageInfo, setStageInfo] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleFile = (e) => {
-    const f = e.target.files?.[0] || null;
-    setFile(f);
+  const handleFileChange = (selected) => {
+    setFile(selected);
     setResult(null);
+    setStageInfo(null);
     setError('');
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(f ? URL.createObjectURL(f) : '');
+  };
+
+  const handleTryExample = async () => {
+    setError('');
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}samples/demo-portrait-sample.png`);
+      if (!response.ok) throw new Error('Unable to load demo sample image.');
+      const blob = await response.blob();
+      const demoFile = new File([blob], 'demo-portrait-sample.png', { type: 'image/png' });
+      handleFileChange(demoFile);
+    } catch (err) {
+      setError(err.message || 'Unable to load demonstration sample.');
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (!file) {
       setError(t('common.requiredField'));
       return;
     }
     setLoading(true);
+    setUploadProgress(0);
+    setStageInfo({ stage: 'Uploading image', progress: 0 });
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('media_kind', 'image');
       fd.append('output_language', language);
-      const res = await api.analyzeMedia(fd);
+      const res = await api.runBackgroundJob(api.submitMediaJob, fd, {
+        onUploadProgress: setUploadProgress,
+        onStageChange: setStageInfo,
+      });
       setResult(res);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
+      setStageInfo(null);
     }
   };
 
@@ -60,21 +82,33 @@ export function DeepfakeImagePage() {
         </div>
       </div>
 
+      <ModuleGuideCard guideKey="deepfakeImage" onTryExample={handleTryExample} />
+
       <div className="card">
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label">{t('image.selectFile')}</label>
-            <input type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" className="form-control" onChange={handleFile} />
+            <PhotoAttachmentControl
+              file={file}
+              onFileChange={handleFileChange}
+              disabled={loading}
+              uploadProgress={uploadProgress}
+              accept=".jpg,.jpeg,.png,.webp,.bmp,image/jpeg,image/png,image/webp,image/bmp"
+              allowedExts={['jpg', 'jpeg', 'png', 'webp', 'bmp']}
+              allowedMime={['image/jpeg', 'image/png', 'image/webp', 'image/bmp']}
+              hintText="JPG, JPEG, PNG, WEBP, BMP"
+              onError={setError}
+            />
           </div>
-          {preview && (
-            <div style={{ marginBottom: '1rem' }}>
-              <img src={preview} alt="Uploaded preview" style={{ maxWidth: '360px', maxHeight: '260px', borderRadius: '8px', border: '1px solid var(--slate-200)' }} />
-            </div>
-          )}
           {error && (
             <div className="alert alert-error">
               <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
               <span>{error}</span>
+            </div>
+          )}
+          {loading && stageInfo && (
+            <div className="alert alert-info">
+              <span>{stageInfo.stage || t('common.analyzing')} ({stageInfo.progress ?? 0}%)</span>
             </div>
           )}
           <button type="submit" className="btn btn-primary" disabled={loading}>

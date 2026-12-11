@@ -8,6 +8,9 @@ export function AdminPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [overview, setOverview] = useState(null);
+  const [modelStatus, setModelStatus] = useState([]);
+  const [retrainMsg, setRetrainMsg] = useState('');
+  const [retraining, setRetraining] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -15,12 +18,29 @@ export function AdminPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await api.adminOverview();
+      const [data, mData] = await Promise.all([api.adminOverview(), api.modelsStatus().catch(() => ({ models: [] }))]);
       setOverview(data);
+      setModelStatus(mData.models || []);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRetrain = async () => {
+    if (retraining) return;
+    setRetraining(true);
+    setError('');
+    setRetrainMsg('');
+    try {
+      const res = await api.adminRetrainModels('all');
+      setRetrainMsg(`Training completed (${res.retrained_target}); MySQL synced: ${res.mysql_synced ? 'Yes' : 'No'}.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRetraining(false);
     }
   };
 
@@ -93,6 +113,44 @@ export function AdminPage() {
                             <option value="Resolved">Resolved</option>
                           </select>
                         </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card" style={{ marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
+              <h3 style={{ margin: 0 }}>AI Model Training & Performance Management</h3>
+              <button type="button" className="btn btn-primary" onClick={handleRetrain} disabled={retraining}>
+                {retraining ? 'Training...' : 'Retrain Available Models'}
+              </button>
+            </div>
+            {retrainMsg && <div className="alert alert-success">{retrainMsg}</div>}
+            {modelStatus.length > 0 && (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Model</th>
+                      <th>Version</th>
+                      <th>Status</th>
+                      <th>Samples</th>
+                      <th>Accuracy</th>
+                      <th>F1</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {modelStatus.map((m) => (
+                      <tr key={m.model_name}>
+                        <td style={{ fontWeight: 600 }}>{m.model_name}</td>
+                        <td>{m.model_version}</td>
+                        <td>{m.training_status}</td>
+                        <td>{m.dataset_size || 0}</td>
+                        <td>{m.accuracy != null ? `${(m.accuracy * 100).toFixed(1)}%` : 'Awaiting dataset'}</td>
+                        <td>{m.f1_score != null ? m.f1_score : '-'}</td>
                       </tr>
                     ))}
                   </tbody>

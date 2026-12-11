@@ -4,6 +4,8 @@ import { api } from '../services/api';
 import { useLanguage } from '../hooks/LanguageContext';
 import { VoiceInputButton } from '../components/VoiceInputButton';
 import { RiskResultPanel } from '../components/RiskResultPanel';
+import { ModuleGuideCard } from '../components/ModuleGuideCard';
+import { MODULE_GUIDES } from '../data/moduleGuides';
 
 export function ScamLinksPage() {
   const { t, language } = useLanguage();
@@ -47,6 +49,14 @@ export function ScamLinksPage() {
           <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{t('links.subtitle')}</p>
         </div>
       </div>
+
+      <ModuleGuideCard
+        guideKey="scamLinks"
+        onTryExample={() => {
+          setError('');
+          setUrl(MODULE_GUIDES.scamLinks.example.value);
+        }}
+      />
 
       <div className="card">
         <form onSubmit={handleAnalyze}>

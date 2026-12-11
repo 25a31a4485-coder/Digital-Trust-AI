@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from backend.api.system import api_models_status
+from backend.config import get_settings
 from backend.database import DatabaseUnavailableError, db
 from backend.middleware.auth import get_current_user, get_optional_user
 from backend.schemas.common import FeedbackRequest
@@ -25,6 +27,7 @@ def api_dashboard_statistics():
             "SELECT risk_level, COUNT(*) AS count FROM scan_results GROUP BY risk_level"
         )
         reports_row = db.fetch_one("SELECT COUNT(*) AS total FROM community_reports")
+        users_row = db.fetch_one("SELECT COUNT(*) AS total FROM users")
         recent_scans = db.fetch_all(
             """
             SELECT s.id, s.module_type, s.input_summary, s.input_language, s.created_at,
@@ -45,9 +48,12 @@ def api_dashboard_statistics():
         )
 
         module_counts = {row["module_type"]: int(row["count"]) for row in by_module_rows}
+        settings = get_settings()
+        model_status_payload = api_models_status()
         return {
             "total_scans": int(total_scans_row["total"]) if total_scans_row else 0,
             "potential_threats_detected": int(threats_row["total"]) if threats_row else 0,
+            "registered_users_count": int(users_row["total"]) if users_row else 0,
             "news_analysis_count": module_counts.get("fake_news", 0),
             "audio_analysis_count": module_counts.get("deepfake_audio", 0),
             "phishing_urls_count": module_counts.get("scam_link", 0),
@@ -56,6 +62,13 @@ def api_dashboard_statistics():
             "fact_checks_count": module_counts.get("fact_check", 0),
             "student_scam_count": module_counts.get("student_shield", 0),
             "community_reports_count": int(reports_row["total"]) if reports_row else 0,
+            "database_status": {
+                "connected": True,
+                "database": settings.MYSQL_DATABASE,
+                "host": settings.MYSQL_HOST,
+                "port": settings.MYSQL_PORT,
+            },
+            "model_training_summary": model_status_payload.get("models", []),
             "module_breakdown": by_module_rows,
             "risk_distribution": risk_dist_rows,
             "recent_scans": recent_scans,
